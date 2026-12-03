@@ -104,6 +104,7 @@ SPEC.md            产品与技术基线
 - [技术复盘](docs/engineering/retrospective.md)：取舍、负结果和工程债。
 - [面试问答](docs/interview/mcp-backend-qna.md)：20 个主线问题。
 - [简历证据映射](docs/resume-evidence.md)：每句文案对应代码与测试。
+- [后训练精华待办](docs/roadmap/post-training.md)：仅后续路线，当前不启动训练。
 - [安全说明](SECURITY.md) 与 [来源说明](NOTICE.md)。
 
 ## 当前限制

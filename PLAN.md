@@ -156,7 +156,7 @@
 
 ## 后续独立方向（不在本计划验收范围内）
 
-- Agent 算法：SFT/LoRA、GRPO、轨迹数据、奖励模型。
+- Agent 算法：SFT/LoRA、GRPO、轨迹数据、奖励模型。**仅保留后续精华待办 `docs/roadmap/post-training.md`，当前不启动。**
 - 深度 Infra：K8s/Serverless、Temporal、vLLM/SGLang 源码与性能优化。
 - 真实无人机生产接入、飞控安全和正式合规认证。
 
