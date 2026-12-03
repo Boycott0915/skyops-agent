@@ -26,8 +26,8 @@
 
 ## 当前状态
 
-- **Step 0—Step 3 已完成；下一步为 Step 4，尚未开始。**
-- 当前已完成工程骨架、领域状态机、Grant、确定性仿真器与合成数据，尚未实现业务 API。
+- **Step 0—Step 4 已完成；下一步为 Step 5，尚未开始。**
+- 当前已完成最小纵向闭环（API + 服务 + 仿真 + 持久化），尚未引入 LangGraph/MCP/模型。
 - Step 0 证据：`docs/research/code-inventory.md`；Step 1 证据：`SPEC.md`、`docs/architecture/`、`docs/adr/README.md`、`docs/research/reuse-matrix.md`、`docs/research/step1-review.md`。
 - Step 2 证据：`docs/research/step2-verification.md`；Step 3 证据：`docs/research/step3-verification.md`。
 
@@ -75,8 +75,8 @@
 
 ### Step 4：最小纵向业务闭环
 
-- [ ] 用 FastAPI 提供任务创建、查询、取消、事件读取接口。
-- 接通一个“创建巡检→收集证据→生成计划→仿真执行→最终状态核验→完成/转人工”的最小链路。
+- [x] **状态：已完成（2026-12-03）**
+- 用 FastAPI 提供任务创建、查询、取消、事件读取接口。
 - 第一版不依赖外部模型也可演示，模型适配层另行接入。
 - 提供最小 CLI 或页面用于现场演示。
 - **验收**：一条合成任务端到端成功；失败任务不假成功；接口、状态和仿真结果一致。
@@ -161,3 +161,4 @@
 | Step 1 | 已完成 | 2026-12-03 | `SPEC.md`、架构/ADR/复用矩阵、`step1-review.md` | 一期范围与契约基线通过复核 |
 | Step 2 | 已完成 | 2026-12-03 | `docs/research/step2-verification.md`；lint 通过，6 个测试在真实 PostgreSQL 上通过 | 迁移升降级、健康探针、应用启动均实测 |
 | Step 3 | 已完成 | 2026-12-03 | `docs/research/step3-verification.md`；41 个测试在真实 PostgreSQL 上通过 | 仿真器、状态机、Grant、合成数据 |
+| Step 4 | 已完成 | 2026-12-03 | `docs/research/step4-verification.md`；51 个测试在真实 PostgreSQL 上通过 | 闭环 API、幂等、故障不假成功、架构守卫 |
