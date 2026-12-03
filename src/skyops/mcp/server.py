@@ -1,0 +1,444 @@
+"""MCP tool layer: real Streamable HTTP via the official SDK.
+
+Design rules
+------------
+* A strict ``Tool`` subclass validates raw arguments before FastMCP's own
+  function-signature model can silently drop unknown keys.
+* Schemas are generated from one Pydantic model per tool with
+  ``additionalProperties: false``; business failures use a stable envelope.
+* Servers are stateless and return JSON responses. This is still Streamable
+  HTTP, and avoids leaving a background SSE writer alive after each test call.
+* Write tools require a grant and an idempotency key; checks fail closed.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import time
+from typing import Any, ClassVar, Literal
+
+from mcp.server.fastmcp import FastMCP
+from mcp.server.fastmcp.tools.base import Tool
+from pydantic import BaseModel, ConfigDict, Field
+
+from skyops.demo.fixtures import find_asset, load_fixtures
+from skyops.domain.grants import GrantError, GrantIssuer
+from skyops.domain.ids import new_workorder_id
+from skyops.simulation.faults import FaultProfile
+from skyops.simulation.simulator import Simulator
+
+TOOL_RESULT_SCHEMA = "skyops.tool-result.v1"
+SERVER_VERSION = "1.0.0"
+_issuer = GrantIssuer()
+# In-memory stores are deliberately process-local for this protocol milestone.
+# Step 7 moves business writes and idempotency into PostgreSQL.
+_routes: dict[str, dict[str, Any]] = {}
+_workorders: dict[str, dict[str, Any]] = {}
+_workorder_hashes: dict[str, str] = {}
+_receipts: dict[str, list[dict[str, Any]]] = {}
+
+
+class _StrictModel(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+
+class AssetGetIn(_StrictModel):
+    asset_id: str = Field(min_length=1, max_length=64)
+
+
+class AssetSearchIn(_StrictModel):
+    site_id: str | None = Field(default=None, max_length=64)
+    asset_type: Literal["pumpjack", "storage_tank"] | None = None
+    limit: int = Field(default=10, ge=1, le=50)
+
+
+class WorkorderSearchIn(_StrictModel):
+    asset_id: str = Field(min_length=1, max_length=64)
+    limit: int = Field(default=10, ge=1, le=50)
+
+
+class ManualSearchIn(_StrictModel):
+    query: str = Field(min_length=1, max_length=200)
+    asset_type: Literal["pumpjack", "storage_tank"] | None = None
+    limit: int = Field(default=5, ge=1, le=20)
+
+
+class MissionSubmitIn(_StrictModel):
+    mission_id: str = Field(min_length=1, max_length=64)
+    route_version: int = Field(ge=1)
+    grant_id: str = Field(min_length=1, max_length=64)
+    idempotency_key: str = Field(min_length=1, max_length=128)
+
+
+class TelemetryGetIn(_StrictModel):
+    asset_id: str = Field(min_length=1, max_length=64)
+    window: Literal["current", "1h", "24h"] = "current"
+
+
+class RoutePlanIn(_StrictModel):
+    asset_ids: list[str] = Field(min_length=1, max_length=10)
+    constraints: dict[str, Any] = Field(default_factory=dict)
+
+
+class RouteValidateIn(_StrictModel):
+    route_id: str = Field(min_length=1, max_length=64)
+    expected_version: int = Field(ge=1)
+
+
+class MissionSimulateIn(_StrictModel):
+    simulation_id: str = Field(min_length=1, max_length=64)
+    mission_id: str = Field(min_length=1, max_length=64)
+    route_version: int = Field(ge=1)
+    fault_profile: Literal["none", "drop_next_command", "duplicate_receipt"] = "none"
+
+
+class WorkorderCreateIn(_StrictModel):
+    task_id: str = Field(min_length=1, max_length=64)
+    idempotency_key: str = Field(min_length=1, max_length=128)
+    priority: int = Field(ge=0, le=1)
+    evidence_ids: list[str] = Field(max_length=50)
+
+
+class ReceiptGetIn(_StrictModel):
+    mission_id: str = Field(min_length=1, max_length=64)
+    cursor: int = Field(default=0, ge=0)
+
+
+class StrictTool(Tool):
+    """Validate raw arguments before FastMCP's signature model filters them."""
+
+    models: ClassVar[dict[str, type[BaseModel]]] = {}
+
+    async def run(
+        self,
+        arguments: dict[str, Any],
+        context: Any = None,
+        convert_result: bool = False,
+    ) -> Any:
+        self.models[self.name].model_validate(arguments)
+        return await super().run(arguments, context, convert_result)
+
+
+def _digest(value: Any) -> str:
+    payload = json.dumps(value, sort_keys=True, separators=(",", ":"), default=str)
+    return "sha256:" + hashlib.sha256(payload.encode()).hexdigest()
+
+
+def _envelope(
+    tool: str, started: float, args: dict[str, Any], data: Any, error: dict[str, str] | None
+) -> dict[str, Any]:
+    return {
+        "schema_version": TOOL_RESULT_SCHEMA,
+        "tool": tool,
+        "tool_version": SERVER_VERSION,
+        "run_id": None,  # Step 8 injects the execution run through context/metadata.
+        "data": data,
+        "error": error,
+        "audit": {
+            "duration_ms": int((time.perf_counter() - started) * 1000),
+            "request_digest": _digest(args),
+            "result_digest": _digest({"data": data, "error": error}),
+        },
+    }
+
+
+def _ok(tool: str, started: float, args: dict[str, Any], data: Any) -> dict[str, Any]:
+    return _envelope(tool, started, args, data, None)
+
+
+def _fail(
+    tool: str, started: float, args: dict[str, Any], code: str, message: str
+) -> dict[str, Any]:
+    return _envelope(tool, started, args, {}, {"code": code, "message": message})
+
+
+def _register(
+    server: FastMCP,
+    fn: Any,
+    *,
+    name: str,
+    description: str,
+    model: type[BaseModel],
+) -> None:
+    base = Tool.from_function(fn, name=name, description=description)
+    base.parameters = model.model_json_schema()
+    strict = StrictTool(**base.__dict__)
+    StrictTool.models[name] = model
+    server._tool_manager._tools[name] = strict  # noqa: SLF001 - SDK lacks a Tool-object API
+
+
+def build_mcp_server(name: str = "skyops") -> FastMCP:
+    server = FastMCP(
+        name=name,
+        instructions="SkyOps inspection tools. Read tools are safe; write tools need a grant.",
+        json_response=True,
+        stateless_http=True,
+    )
+
+    def asset_get(asset_id: str) -> dict[str, Any]:
+        started = time.perf_counter()
+        args = {"asset_id": asset_id}
+        asset = find_asset(asset_id)
+        if asset is None:
+            return _fail("asset.get", started, args, "NOT_FOUND", f"asset {asset_id} not found")
+        return _ok("asset.get", started, args, asset)
+
+    def asset_search(
+        site_id: str | None = None, asset_type: str | None = None, limit: int = 10
+    ) -> dict[str, Any]:
+        started = time.perf_counter()
+        args = {"site_id": site_id, "asset_type": asset_type, "limit": limit}
+        rows = [
+            a
+            for a in load_fixtures()["assets"]
+            if (site_id is None or a["site_id"] == site_id)
+            and (asset_type is None or a["asset_type"] == asset_type)
+        ]
+        return _ok("asset.search", started, args, {"items": rows[:limit], "total": len(rows)})
+
+    def workorder_search(asset_id: str, limit: int = 10) -> dict[str, Any]:
+        started = time.perf_counter()
+        args = {"asset_id": asset_id, "limit": limit}
+        rows = [w for w in load_fixtures()["historical_workorders"] if w["asset_id"] == asset_id]
+        return _ok("workorder.search", started, args, {"items": rows[:limit], "total": len(rows)})
+
+    def manual_search(query: str, asset_type: str | None = None, limit: int = 5) -> dict[str, Any]:
+        started = time.perf_counter()
+        args = {"query": query, "asset_type": asset_type, "limit": limit}
+        q = query.lower()
+        rows = [
+            s
+            for s in load_fixtures()["manual_sections"]
+            if (asset_type is None or s["asset_type"] == asset_type)
+            and (q in s["title"].lower() or q in s["content"].lower())
+        ]
+        return _ok("manual.search", started, args, {"items": rows[:limit], "total": len(rows)})
+
+    def mission_submit(
+        mission_id: str, route_version: int, grant_id: str, idempotency_key: str
+    ) -> dict[str, Any]:
+        started = time.perf_counter()
+        args = {
+            "mission_id": mission_id,
+            "route_version": route_version,
+            "grant_id": grant_id,
+            "idempotency_key": idempotency_key,
+        }
+        try:
+            _issuer.claim(grant_id, current_intent_digest="", mission_id=mission_id)
+        except GrantError as exc:
+            return _fail("mission.submit", started, args, exc.code, exc.message)
+        return _ok(
+            "mission.submit",
+            started,
+            args,
+            {"mission_id": mission_id, "accepted": True, "route_version": route_version},
+        )
+
+    def telemetry_get(asset_id: str, window: str = "current") -> dict[str, Any]:
+        started = time.perf_counter()
+        args = {"asset_id": asset_id, "window": window}
+        if find_asset(asset_id) is None:
+            return _fail("telemetry.get", started, args, "NOT_FOUND", "asset not found")
+        # Synthetic telemetry: deterministic values for protocol tests only.
+        data = {
+            "asset_id": asset_id,
+            "window": window,
+            "points": [
+                {"tick": 0, "battery_pct": 100.0, "status": "IDLE"},
+                {"tick": 1, "battery_pct": 98.0, "status": "AIRBORNE"},
+            ],
+        }
+        return _ok("telemetry.get", started, args, data)
+
+    def route_plan(asset_ids: list[str], constraints: dict[str, Any]) -> dict[str, Any]:
+        started = time.perf_counter()
+        args = {"asset_ids": asset_ids, "constraints": constraints}
+        assets = [find_asset(asset_id) for asset_id in asset_ids]
+        if any(asset is None for asset in assets):
+            return _fail("route.plan", started, args, "NOT_FOUND", "one or more assets not found")
+        waypoints = [
+            {
+                "asset_id": asset["asset_id"],
+                "x": asset["position"]["x"],
+                "y": asset["position"]["y"],
+                "z": 20.0,
+            }
+            for asset in assets
+            if asset is not None
+        ]
+        route_id = "route_" + _digest(args).removeprefix("sha256:")[:16]
+        distance = 0.0
+        previous = (0.0, 0.0, 0.0)
+        for point in waypoints:
+            target = (point["x"], point["y"], point["z"])
+            distance += sum((target[i] - previous[i]) ** 2 for i in range(3)) ** 0.5
+            previous = target
+        route = {
+            "route_id": route_id,
+            "version": 1,
+            "waypoints": waypoints,
+            "constraint_digest": _digest(constraints),
+            "algorithm_version": "fixture.v1",
+            "distance_m": distance,
+        }
+        _routes[route_id] = route
+        return _ok("route.plan", started, args, route)
+
+    def route_validate(route_id: str, expected_version: int) -> dict[str, Any]:
+        started = time.perf_counter()
+        args = {"route_id": route_id, "expected_version": expected_version}
+        route = _routes.get(route_id)
+        if route is None:
+            return _fail("route.validate", started, args, "NOT_FOUND", "route plan not found")
+        if route["version"] != expected_version:
+            return _fail("route.validate", started, args, "CONFLICT", "route version mismatch")
+        sim = Simulator()
+        sim.reset()
+        sim.takeoff(route_id)
+        reasons: list[str] = []
+        for point in route["waypoints"]:
+            result = sim.fly_to(route_id, point["x"], point["y"], point["z"])
+            if not result.accepted:
+                reasons.append(result.reason or "REJECTED")
+        return _ok(
+            "route.validate",
+            started,
+            args,
+            {
+                "route_id": route_id,
+                "version": expected_version,
+                "valid": not reasons,
+                "reasons": reasons,
+            },
+        )
+
+    def mission_simulate(
+        simulation_id: str, mission_id: str, route_version: int, fault_profile: str = "none"
+    ) -> dict[str, Any]:
+        started = time.perf_counter()
+        args = {
+            "simulation_id": simulation_id,
+            "mission_id": mission_id,
+            "route_version": route_version,
+            "fault_profile": fault_profile,
+        }
+        sim = Simulator()
+        sim.reset()
+        sim.takeoff(mission_id)
+        if fault_profile != "none":
+            sim.set_faults(FaultProfile(**{fault_profile: True}))
+        fly = sim.fly_to(mission_id, 0.0, 100.0, 20.0)
+        if not fly.accepted:
+            outcome = fly.reason or "REJECTED"
+            verified = False
+        else:
+            sim.capture(mission_id, "cam-main")
+            sim.return_home(mission_id)
+            outcome = "COMPLETED" if sim.state.status == "IDLE" else "INCOMPLETE"
+            verified = sim.state.status == "IDLE" and bool(sim.evidence)
+        _receipts[mission_id] = [
+            {"receipt_id": receipt_id, "result": 0}
+            for receipt_id in sim.snapshot().applied_receipt_ids
+        ]
+        return _ok(
+            "mission.simulate",
+            started,
+            args,
+            {
+                "simulation_id": simulation_id,
+                "mission_id": mission_id,
+                "route_version": route_version,
+                "outcome": outcome,
+                "verified": verified,
+                "snapshot": sim.snapshot().to_dict(),
+            },
+        )
+
+    def workorder_create(
+        task_id: str, idempotency_key: str, priority: int, evidence_ids: list[str]
+    ) -> dict[str, Any]:
+        started = time.perf_counter()
+        args = {
+            "task_id": task_id,
+            "idempotency_key": idempotency_key,
+            "priority": priority,
+            "evidence_ids": evidence_ids,
+        }
+        request_hash = _digest(args)
+        if idempotency_key in _workorder_hashes:
+            if _workorder_hashes[idempotency_key] != request_hash:
+                return _fail(
+                    "workorder.create",
+                    started,
+                    args,
+                    "CONFLICT",
+                    "idempotency key reused with different payload",
+                )
+            existing = _workorders[idempotency_key]
+            return _ok("workorder.create", started, args, {**existing, "idempotent_replay": True})
+        workorder = {
+            "workorder_id": new_workorder_id(),
+            "task_id": task_id,
+            "priority": priority,
+            "evidence_ids": evidence_ids,
+            "status": "DISPATCHED",
+            "idempotent_replay": False,
+        }
+        _workorders[idempotency_key] = workorder
+        _workorder_hashes[idempotency_key] = request_hash
+        return _ok("workorder.create", started, args, workorder)
+
+    def receipt_get(mission_id: str, cursor: int = 0) -> dict[str, Any]:
+        started = time.perf_counter()
+        args = {"mission_id": mission_id, "cursor": cursor}
+        rows = _receipts.get(mission_id, [])
+        return _ok(
+            "receipt.get",
+            started,
+            args,
+            {"mission_id": mission_id, "items": rows[cursor:], "next_cursor": len(rows)},
+        )
+
+    for fn, tool_name, description, model in (
+        (asset_get, "asset.get", "Look up a synthetic asset by ID.", AssetGetIn),
+        (asset_search, "asset.search", "List synthetic assets by site/type.", AssetSearchIn),
+        (
+            workorder_search,
+            "workorder.search",
+            "List historical work orders for an asset.",
+            WorkorderSearchIn,
+        ),
+        (
+            manual_search,
+            "manual.search",
+            "Search synthetic manual sections by keyword.",
+            ManualSearchIn,
+        ),
+        (
+            mission_submit,
+            "mission.submit",
+            "Submit a mission with a single-use grant.",
+            MissionSubmitIn,
+        ),
+        (telemetry_get, "telemetry.get", "Read synthetic telemetry.", TelemetryGetIn),
+        (route_plan, "route.plan", "Create a versioned candidate route.", RoutePlanIn),
+        (route_validate, "route.validate", "Validate a route deterministically.", RouteValidateIn),
+        (
+            mission_simulate,
+            "mission.simulate",
+            "Run a deterministic simulation.",
+            MissionSimulateIn,
+        ),
+        (
+            workorder_create,
+            "workorder.create",
+            "Create an idempotent work order.",
+            WorkorderCreateIn,
+        ),
+        (receipt_get, "receipt.get", "Read simulated receipts.", ReceiptGetIn),
+    ):
+        _register(server, fn, name=tool_name, description=description, model=model)
+
+    return server

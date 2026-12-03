@@ -57,7 +57,7 @@
   "schema_version": "skyops.tool-result.v1",
   "tool": "asset.get",
   "tool_version": "1.0.0",
-  "run_id": "run_...",
+  "run_id": null,
   "data": {},
   "warnings": [],
   "error": null,
@@ -70,6 +70,8 @@
 ```
 
 异常时不将业务异常伪装成 `data.success=true`。协议层与业务层错误均带稳定机器码，返回给模型的文本不得包含凭据、内部 SQL 或敏感路径。
+
+`run_id` 在 Step 6 可为 `null`；Step 8 通过执行上下文/元数据注入真实 Run ID。服务采用 JSON 响应与无状态模式，仍属于 Streamable HTTP，且必须通过真实客户端验证。
 
 ## 6. 协议测试矩阵
 

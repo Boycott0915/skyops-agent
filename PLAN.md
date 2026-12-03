@@ -26,8 +26,8 @@
 
 ## 当前状态
 
-- **Step 0—Step 5 已完成；下一步为 Step 6，尚未开始。**
-- 当前已完成 LangGraph 状态图 + PostgreSQL Checkpointer + Interrupt/HITL。
+- **Step 0—Step 6 已完成；下一步为 Step 7，尚未开始。**
+- 当前已完成 MCP Streamable HTTP 工具体系与真实协议测试。
 - Step 0 证据：`docs/research/code-inventory.md`；Step 1 证据：`SPEC.md`、`docs/architecture/`、`docs/adr/README.md`、`docs/research/reuse-matrix.md`、`docs/research/step1-review.md`。
 - Step 2 证据：`docs/research/step2-verification.md`；Step 3 证据：`docs/research/step3-verification.md`。
 
@@ -94,7 +94,8 @@
 
 ### Step 6：MCP 工具体系与协议级测试
 
-- [ ] 使用 MCP Streamable HTTP 实现资产、工单、知识、航线、任务工具。
+- [x] **状态：已完成（2026-12-03）**
+- 使用 MCP Streamable HTTP 实现资产、工单、知识、航线、任务工具。
 - 实现能力发现、JSON Schema、版本、超时、标准错误和审计。
 - 建立 MCP Client/Server 生命周期与连接恢复。
 - 查询与写工具分离，未知工具、非法参数、旧版本、无权限均被拒绝。
@@ -164,3 +165,4 @@
 | Step 3 | 已完成 | 2026-12-03 | `docs/research/step3-verification.md`；41 个测试在真实 PostgreSQL 上通过 | 仿真器、状态机、Grant、合成数据 |
 | Step 4 | 已完成 | 2026-12-03 | `docs/research/step4-verification.md`；51 个测试在真实 PostgreSQL 上通过 | 闭环 API、幂等、故障不假成功、架构守卫 |
 | Step 5 | 已完成 | 2026-12-03 | `docs/research/step5-verification.md`；57 个测试在真实 PostgreSQL 上通过 | interrupt 恢复、副作用不重复、跨实例恢复 |
+| Step 6 | 已完成 | 2026-12-03 | `docs/research/step6-verification.md`；71 个测试通过，14 个真实 MCP 协议测试 | 11 个工具、严格 Schema、幂等/仿真/航线契约 |
