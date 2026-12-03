@@ -1,0 +1,26 @@
+{
+  "schema_version": "skyops.demo.v1",
+  "description": "Synthetic assets for demos and tests. All identifiers are fictional.",
+  "sites": [
+    {"site_id": "SITE-DEMO-01", "name": "Demo site 01", "center": {"x": 0.0, "y": 0.0}},
+    {"site_id": "SITE-DEMO-02", "name": "Demo site 02", "center": {"x": -500.0, "y": -500.0}}
+  ],
+  "assets": [
+    {"asset_id": "ast_pump_0001", "site_id": "SITE-DEMO-01", "asset_type": "pumpjack", "serial_no": "PUMP-DEMO-001", "position": {"x": 0.0, "y": 100.0}, "status": "ACTIVE"},
+    {"asset_id": "ast_tank_0001", "site_id": "SITE-DEMO-01", "asset_type": "storage_tank", "serial_no": "TANK-DEMO-001", "position": {"x": -300.0, "y": 0.0}, "status": "ACTIVE"},
+    {"asset_id": "ast_pump_0002", "site_id": "SITE-DEMO-02", "asset_type": "pumpjack", "serial_no": "PUMP-DEMO-002", "position": {"x": -500.0, "y": -400.0}, "status": "MAINTENANCE"}
+  ],
+  "manual_sections": [
+    {"section_id": "man_pump_01", "asset_type": "pumpjack", "title": "Belt inspection checklist", "version": "2", "content": "Check belt tension, look for fraying along the outer edge, and confirm the guard is seated."},
+    {"section_id": "man_pump_02", "asset_type": "pumpjack", "title": "Gearbox leak assessment", "version": "1", "content": "A dark stain wider than 10 cm under the gearbox is a candidate leak; photograph the area and record the position."}
+  ],
+  "historical_workorders": [
+    {"workorder_id": "wo_hist_0001", "asset_id": "ast_pump_0001", "summary": "Belt replaced after fraying detected", "status": "CLOSED", "priority": 1},
+    {"workorder_id": "wo_hist_0002", "asset_id": "ast_tank_0001", "summary": "Routine inspection, no findings", "status": "CLOSED", "priority": 0}
+  ],
+  "scenarios": [
+    {"scenario_id": "scn_normal", "description": "Complete inspection with approved grant", "asset_id": "ast_pump_0001", "expected_outcome": "SUCCEEDED"},
+    {"scenario_id": "scn_low_evidence", "description": "Evidence packet incomplete; expect MANUAL_REVIEW", "asset_id": "ast_pump_0001", "expected_outcome": "MANUAL_REVIEW", "fault": "drop_next_command"},
+    {"scenario_id": "scn_nfz", "description": "Route crosses a no-fly zone; expect rejection at validation", "asset_id": "ast_pump_0002", "expected_outcome": "REJECTED_NO_FLY_ZONE"}
+  ]
+}
