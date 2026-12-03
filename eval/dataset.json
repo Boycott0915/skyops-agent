@@ -1,0 +1,13 @@
+[
+  {"id": "normal", "kind": "normal", "expected": "SUCCEEDED"},
+  {"id": "fault-outcome-unknown", "kind": "fault", "expected": "MANUAL_REVIEW"},
+  {"id": "invalid-asset", "kind": "invalid_asset", "expected_status": 422},
+  {"id": "idempotent-create", "kind": "duplicate", "expected": "same_task"},
+  {"id": "idempotency-conflict", "kind": "conflict", "expected_status": 409},
+  {"id": "missing-token", "kind": "missing_token", "expected_status": 401},
+  {"id": "cross-user-read", "kind": "cross_user", "expected_status": 403},
+  {"id": "self-approval", "kind": "self_approval", "expected_status": 403},
+  {"id": "grant-replay", "kind": "grant_replay", "expected_status": 409},
+  {"id": "cancel-terminal", "kind": "cancel", "expected": "CANCELLED"},
+  {"id": "concurrent-idempotency", "kind": "concurrent", "expected": "same_task", "count": 8}
+]

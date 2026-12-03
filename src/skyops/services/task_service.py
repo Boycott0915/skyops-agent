@@ -18,6 +18,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -176,18 +177,32 @@ class TaskService:
             version=0,
             events=[],
         )
-        self.session.add(record)
-        await self.session.flush()
-        record.idempotency = IdempotencyRecord(
-            idempotency_key=key, task_id=record.task_id, request_hash=request_hash
-        )
-        await self._append_event(
-            record,
-            "task_created",
-            payload["requester_id"],
-            {"asset_id": payload["asset_id"], "goal": payload["goal"]},
-        )
-        await self.session.commit()
+        try:
+            self.session.add(record)
+            await self.session.flush()
+            record.idempotency = IdempotencyRecord(
+                idempotency_key=key, task_id=record.task_id, request_hash=request_hash
+            )
+            await self._append_event(
+                record,
+                "task_created",
+                payload["requester_id"],
+                {"asset_id": payload["asset_id"], "goal": payload["goal"]},
+            )
+            await self.session.commit()
+        except IntegrityError as exc:
+            # Another request won the same idempotency key. Roll back this
+            # transaction and return the already-committed task, never a duplicate.
+            await self.session.rollback()
+            existing = await self.session.get(IdempotencyRecord, key)
+            if existing is None:
+                raise
+            if existing.request_hash != request_hash:
+                raise ServiceError(
+                    "CONFLICT", "idempotency key reused with a different payload", 409
+                ) from exc
+            assert existing.task_id is not None
+            return await self._get_task(existing.task_id), False
         return record, True
 
     # ---------------------------------------------------------------- read

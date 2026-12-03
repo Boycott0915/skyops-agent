@@ -4,6 +4,8 @@ These run against real PostgreSQL because the whole point of this step is that
 task state survives across requests and processes.
 """
 
+import asyncio
+
 import pytest
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
@@ -189,3 +191,11 @@ async def test_events_are_readable_in_order(client: AsyncClient) -> None:
     assert "task_created" in types
     assert "state_changed" in types
     assert "evidence_recorded" in types
+
+
+@pytest.mark.asyncio
+async def test_concurrent_same_idempotency_key_creates_one_task(client: AsyncClient) -> None:
+    payload = {**_create_payload(), "idempotency_key": "key-concurrent-001"}
+    responses = await asyncio.gather(*[client.post("/api/tasks", json=payload) for _ in range(10)])
+    assert all(r.status_code in (200, 201) for r in responses)
+    assert len({r.json()["task_id"] for r in responses}) == 1

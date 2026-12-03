@@ -1,6 +1,6 @@
 # SkyOps Agent
 
-可恢复、可审批、可观测的无人机巡检 Agent 后端。当前已完成 **Step 8：OpenTelemetry、Langfuse 与 Run Manifest**。
+可恢复、可审批、可观测的无人机巡检 Agent 后端。当前已完成 **Step 9：一期系统评测与发布候选**。
 
 ## 边界
 
@@ -54,6 +54,7 @@ make run
 | `make lint` | Ruff + mypy |
 | `make test` | 不依赖外部服务的测试 |
 | `make test-all` | 包含真实依赖的集成测试 |
+| `make eval` | 启动全新 PostgreSQL 容器并生成系统评测报告 |
 | `make check` | 静态检查 + 单元测试 |
 | `make docker-up` | 启动并等待 PostgreSQL 健康 |
 | `make db-check` | 使用 asyncpg 实际连接数据库 |

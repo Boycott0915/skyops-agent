@@ -1,7 +1,7 @@
 UV := $(shell command -v uv 2>/dev/null || echo .tools/python/bin/uv)
 UV_INDEX_URL ?= https://pypi.org/simple
 
-.PHONY: install lock lint format test test-all check run docker-up auth-up observe-up docker-down docker-ps db-check ready revision migrate
+.PHONY: install lock lint format test test-all eval check run docker-up auth-up observe-up docker-down docker-ps db-check ready revision migrate
 
 install:
 	$(UV) venv --allow-existing .venv
@@ -12,19 +12,22 @@ lock:
 	$(UV) pip compile pyproject.toml --extra dev --index-url $(UV_INDEX_URL) -o requirements.lock
 
 format:
-	.venv/bin/ruff format src tests scripts migrations
-	.venv/bin/ruff check --fix src tests scripts migrations
+	.venv/bin/ruff format src tests scripts migrations eval
+	.venv/bin/ruff check --fix src tests scripts migrations eval
 
 lint:
-	.venv/bin/ruff check src tests scripts migrations
-	.venv/bin/ruff format --check src tests scripts migrations
-	.venv/bin/mypy src
+	.venv/bin/ruff check src tests scripts migrations eval
+	.venv/bin/ruff format --check src tests scripts migrations eval
+	.venv/bin/mypy src eval
 
 test:
 	.venv/bin/pytest -m "not integration"
 
 test-all:
 	.venv/bin/pytest
+
+eval:
+	.venv/bin/python -m eval.run
 
 check: lint test
 
