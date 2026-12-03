@@ -18,6 +18,7 @@ ROLE_SCOPES: dict[str, frozenset[str]] = {
             "workorder:read",
             "workorder:write",
             "mission:simulate",
+            "mission:write",
             "mission:read",
         }
     ),

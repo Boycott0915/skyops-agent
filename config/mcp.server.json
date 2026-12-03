@@ -1,0 +1,34 @@
+{
+  "server": {
+    "name": "skyops",
+    "transport": "streamable-http",
+    "host": "127.0.0.1",
+    "port": 8001,
+    "path": "/mcp",
+    "json_response": true,
+    "stateless_http": true,
+    "max_request_body_size": 4194304,
+    "session_idle_timeout": 1800,
+    "max_sessions": 10000
+  },
+  "client": {
+    "url": "http://127.0.0.1:8001/mcp",
+    "connect_timeout_seconds": 5,
+    "read_timeout_seconds": 30,
+    "token_env": "SKYOPS_MCP_TOKEN",
+    "trace_propagation": true
+  },
+  "auth": {
+    "enabled": false,
+    "issuer": "http://localhost:8080/realms/skyops",
+    "audience": "skyops-api",
+    "jwks_url": "http://localhost:8080/realms/skyops/protocol/openid-connect/certs",
+    "resource_url": "http://127.0.0.1:8001/mcp",
+    "required_scopes": []
+  },
+  "observability": {
+    "enabled": true,
+    "service_name": "skyops-mcp"
+  },
+  "enabled_tools": null
+}

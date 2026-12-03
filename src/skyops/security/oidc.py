@@ -31,7 +31,7 @@ class OIDCVerifier:
         except Exception as exc:  # JWKS/network/parser failures must not bypass auth
             raise AppError(ErrorCode.UNAUTHORIZED, "身份验证失败。", 401) from exc
 
-    def verify(self, token: str) -> Principal:
+    def verify_claims(self, token: str) -> dict[str, Any]:
         try:
             claims = jwt.decode(
                 token,
@@ -43,4 +43,7 @@ class OIDCVerifier:
             )
         except (PyJWTError, ValueError, TypeError) as exc:
             raise AppError(ErrorCode.UNAUTHORIZED, "身份验证失败或令牌已过期。", 401) from exc
-        return Principal.from_claims(claims)
+        return dict(claims)
+
+    def verify(self, token: str) -> Principal:
+        return Principal.from_claims(self.verify_claims(token))

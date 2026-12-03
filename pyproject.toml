@@ -29,6 +29,8 @@ dependencies = [
   "langfuse>=2,<4",
   "neo4j>=5,<7",
   "pgvector>=0.3",
+  "ortools>=9,<10",
+  "shapely>=2,<3",
 ]
 
 [project.optional-dependencies]
@@ -80,5 +82,5 @@ packages = ["skyops"]
 plugins = ["pydantic.mypy"]
 
 [[tool.mypy.overrides]]
-module = ["alembic.*"]
+module = ["alembic.*", "ortools.*", "shapely.*"]
 ignore_missing_imports = true

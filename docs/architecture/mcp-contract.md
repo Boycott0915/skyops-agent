@@ -3,6 +3,8 @@
 ## 1. 协议要求
 
 - 使用官方 MCP Python SDK 与 **Streamable HTTP**，通过真实网络客户端完成 `initialize`、`tools/list`、`tools/call` 和关闭生命周期。
+- 非密配置集中在 `config/mcp.server.json`，由 Pydantic 严格加载；Token 只从环境变量读取。
+- 传输鉴权使用官方 `TokenVerifier + AuthSettings`，工具级 Scope 在统一 `StrictTool` 注册层执行。
 - 进程内函数调用不能替代协议验收；单元测试与协议互操作测试分开。
 - 服务声明协议/实现版本；每个响应包含 `schema_version`、结果与可审计元数据。
 - 输入使用严格 JSON Schema：默认 `additionalProperties: false`，限制字符串长度、枚举、数值范围和数组大小。
@@ -33,7 +35,7 @@
 | `route.validate` | `route:write` | `route_id, expected_version` | 返回合法/非法及全部原因，不自动修复 |
 | `mission.simulate` | `mission:simulate` | `simulation_id, mission_id, route_version, fault_profile` | 只改变指定仿真快照；可确定性回放 |
 | `workorder.create` | `workorder:write` | `task_id, idempotency_key, priority, evidence_ids` | 幂等创建，返回真实数据库 ID |
-| `mission.submit` | `mission:execute` + 有效 Grant | `mission_id, route_version, grant_id, idempotency_key` | MVP 只提交 Simulator；拒绝无 Grant/过期/改参/重复请求 |
+| `mission.submit` | `mission:write` + 有效 Grant | `mission_id, route_version, grant_id, idempotency_key` | MVP 只提交 Simulator；拒绝无 Grant/过期/改参/重复请求 |
 | `receipt.get` | `mission:read` | `mission_id, cursor?` | 查询实际回执，不推断成功 |
 
 ## 4. 写工具专项约束
@@ -72,7 +74,9 @@
 
 异常时不将业务异常伪装成 `data.success=true`。协议层与业务层错误均带稳定机器码，返回给模型的文本不得包含凭据、内部 SQL 或敏感路径。
 
-`run_id` 在 Step 6 可为 `null`；Step 8 通过执行上下文/元数据注入真实 Run ID。服务采用 JSON 响应与无状态模式，仍属于 Streamable HTTP，且必须通过真实客户端验证。
+独立 MCP 调用没有关联业务 Run 时 `run_id` 保持 `null`；上层 Runtime 应将真实执行记录与 Trace 关联，不能把客户端自称的 ID 当作权威执行事实。服务采用 JSON 响应与无状态模式，仍属于 Streamable HTTP，且必须通过真实客户端验证。
+
+完整配置、启动、注册、鉴权和生命周期说明见 `docs/mcp/README.md`。
 
 ## 6. 协议测试矩阵
 

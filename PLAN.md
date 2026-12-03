@@ -26,8 +26,8 @@
 
 ## 当前状态
 
-- **Step 0—Step 10 已完成；Step 11 正在执行。**
-- GraphRAG 与真实 Neo4j/pgvector 已验收，当前实现 PostGIS 与约束航线。
+- **Step 0—Step 12 已全部完成；项目定稿。**
+- 最终全量 126 项测试通过；MCP 主线、学习文档、Bad Case、面试问答与简历证据均已复核。
 - Step 0 证据：`docs/research/code-inventory.md`；Step 1 证据：`SPEC.md`、`docs/architecture/`、`docs/adr/README.md`、`docs/research/reuse-matrix.md`、`docs/research/step1-review.md`。
 - Step 2 证据：`docs/research/step2-verification.md`；Step 3 证据：`docs/research/step3-verification.md`。
 
@@ -140,16 +140,17 @@
 
 ### Step 11：PostGIS 与约束航线工具
 
-- [ ] 建立机场、航点、禁飞区和航线版本模型及空间索引。
+- [x] **状态：已完成（2026-12-03）**
 - 实现 A* 绕行与 OR-Tools 多航点顺序/约束优化。
 - 接入确定性航线校验和人工审批。
 - **验收**：禁飞、低电、动态约束、无可行解测试通过；与基线比较并记录实测结果。
 
 ### Step 12：录像级多模态与项目定稿
 
-- [ ] 使用录像/回放数据接入 YOLO/VLM，按需加入 ByteTrack、多帧确认和有界队列。
-- 明确录像、仿真、真实设备之间的能力边界。
-- 完成架构图、核心 Bad Case、技术复盘和面试问答。
+- [x] **状态：已完成（2026-12-03）；范围已按主线复核调整**
+- 本次定稿不接入 YOLO/VLM 权重、不做训练、不实现 ByteTrack；多模态仅保留后续接口方向，不列入本次验收。
+- 用文档和架构守卫明确录像回放、纯内存仿真、真实设备之间的边界，不生成虚假模型能力或指标。
+- 完成 MCP 主线架构图、核心 Bad Case、技术复盘和面试问答。
 - 最后再评估简历替换文案，不提前写未实现成果。
 - **验收**：演示可复现、证据可回查、文档与实现一致、简历每项均有代码或测试证据。
 
@@ -174,3 +175,5 @@
 | Step 8 | 已完成 | 2026-12-03 | `docs/research/step8-verification.md`；102 个测试通过 | OTel 跨进程传播、Langfuse、不可变 Manifest、只读回放 |
 | Step 9 | 已完成 | 2026-12-03 | `docs/research/step9-verification.md`、`docs/reports/step9-eval.json`；104 个测试、11/11 系统场景 | 全新容器评测与发布候选 |
 | Step 10 | 已完成 | 2026-12-03 | `docs/research/step10-verification.md`、`docs/reports/graphrag-eval.json`；111 个测试通过 | Neo4j/pgvector 实测、RRF、对照含负结果 |
+| Step 11 | 已完成 | 2026-12-03 | `docs/research/step11-verification.md`、`docs/reports/route-eval.json`；126 个测试通过 | PostGIS/A*/OR-Tools 仅作工具样例，无虚构优化率 |
+| Step 12 | 已完成 | 2026-12-03 | `docs/research/step12-verification.md`；126 个测试、20 个 MCP 专项、真实 smoke | 完成 MCP 配置/鉴权/Client/文档定稿；明确不验收多模态权重 |

@@ -18,15 +18,21 @@ import json
 import time
 from typing import Any, ClassVar, Literal
 
+from mcp.server.auth.settings import AuthSettings
 from mcp.server.fastmcp import FastMCP
+from mcp.server.fastmcp.exceptions import ToolError
 from mcp.server.fastmcp.tools.base import Tool
 from pydantic import BaseModel, ConfigDict, Field
 
+from skyops.core.config import get_settings
 from skyops.demo.fixtures import find_asset, load_fixtures
 from skyops.domain.grants import GrantError, GrantIssuer
 from skyops.domain.ids import new_workorder_id
 from skyops.knowledge.demo import seed_demo_knowledge
 from skyops.knowledge.service import GraphRAGService
+from skyops.mcp.auth import OIDCTokenVerifier
+from skyops.mcp.config import MCPConfig, load_mcp_config
+from skyops.security.oidc import OIDCVerifier
 from skyops.simulation.faults import FaultProfile
 from skyops.simulation.simulator import Simulator
 
@@ -114,9 +120,11 @@ class KnowledgeQueryIn(_StrictModel):
 
 
 class StrictTool(Tool):
-    """Validate raw arguments before FastMCP's signature model filters them."""
+    """Validate raw arguments and enforce the registered tool scope."""
 
     models: ClassVar[dict[str, type[BaseModel]]] = {}
+    required_scope: str | None = None
+    auth_required: bool = False
 
     async def run(
         self,
@@ -125,6 +133,12 @@ class StrictTool(Tool):
         convert_result: bool = False,
     ) -> Any:
         self.models[self.name].model_validate(arguments)
+        if self.auth_required and self.required_scope:
+            request = context.request_context.request if context is not None else None
+            credentials = request.scope.get("auth") if request is not None else None
+            scopes = set(getattr(credentials, "scopes", []))
+            if "*" not in scopes and self.required_scope not in scopes:
+                raise ToolError(f"insufficient_scope: {self.required_scope}")
         return await super().run(arguments, context, convert_result)
 
 
@@ -168,20 +182,49 @@ def _register(
     name: str,
     description: str,
     model: type[BaseModel],
+    required_scope: str,
+    auth_required: bool,
 ) -> None:
     base = Tool.from_function(fn, name=name, description=description)
     base.parameters = model.model_json_schema()
-    strict = StrictTool(**base.__dict__)
+    strict = StrictTool(**base.__dict__, required_scope=required_scope, auth_required=auth_required)
     StrictTool.models[name] = model
     server._tool_manager._tools[name] = strict  # noqa: SLF001 - SDK lacks a Tool-object API
 
 
-def build_mcp_server(name: str = "skyops") -> FastMCP:
+def build_mcp_server(name: str | None = None, config: MCPConfig | None = None) -> FastMCP:
+    cfg = config or load_mcp_config()
+    token_verifier = None
+    auth_settings = None
+    if cfg.auth.enabled:
+        base_settings = get_settings()
+        oidc_settings = base_settings.model_copy(
+            update={
+                "oidc_issuer": cfg.auth.issuer,
+                "oidc_audience": cfg.auth.audience,
+                "oidc_jwks_url": cfg.auth.jwks_url,
+            }
+        )
+        token_verifier = OIDCTokenVerifier(OIDCVerifier(oidc_settings))
+        auth_settings = AuthSettings(
+            issuer_url=cfg.auth.issuer,
+            resource_server_url=cfg.auth.resource_url,
+            required_scopes=cfg.auth.required_scopes,
+            validate_token_resource=False,
+        )
     server = FastMCP(
-        name=name,
+        name=name or cfg.server.name,
         instructions="SkyOps inspection tools. Read tools are safe; write tools need a grant.",
-        json_response=True,
-        stateless_http=True,
+        host=cfg.server.host,
+        port=cfg.server.port,
+        streamable_http_path=cfg.server.path,
+        json_response=cfg.server.json_response,
+        stateless_http=cfg.server.stateless_http,
+        max_request_body_size=cfg.server.max_request_body_size,
+        session_idle_timeout=cfg.server.session_idle_timeout,
+        max_sessions=cfg.server.max_sessions,
+        token_verifier=token_verifier,
+        auth=auth_settings,
     )
 
     def asset_get(asset_id: str) -> dict[str, Any]:
@@ -428,45 +471,85 @@ def build_mcp_server(name: str = "skyops") -> FastMCP:
         ]
         return _ok("knowledge.query", started, args, {"items": items, "total": len(items)})
 
-    for fn, tool_name, description, model in (
-        (asset_get, "asset.get", "Look up a synthetic asset by ID.", AssetGetIn),
-        (asset_search, "asset.search", "List synthetic assets by site/type.", AssetSearchIn),
+    registrations = (
+        (asset_get, "asset.get", "Look up a synthetic asset by ID.", AssetGetIn, "asset:read"),
+        (
+            asset_search,
+            "asset.search",
+            "List synthetic assets by site/type.",
+            AssetSearchIn,
+            "asset:read",
+        ),
         (
             workorder_search,
             "workorder.search",
             "List historical work orders for an asset.",
             WorkorderSearchIn,
+            "workorder:read",
         ),
         (
             manual_search,
             "manual.search",
             "Search synthetic manual sections by keyword.",
             ManualSearchIn,
+            "knowledge:read",
         ),
         (
             mission_submit,
             "mission.submit",
             "Submit a mission with a single-use grant.",
             MissionSubmitIn,
+            "mission:write",
         ),
-        (telemetry_get, "telemetry.get", "Read synthetic telemetry.", TelemetryGetIn),
-        (route_plan, "route.plan", "Create a versioned candidate route.", RoutePlanIn),
-        (route_validate, "route.validate", "Validate a route deterministically.", RouteValidateIn),
+        (telemetry_get, "telemetry.get", "Read synthetic telemetry.", TelemetryGetIn, "asset:read"),
+        (
+            route_plan,
+            "route.plan",
+            "Create a versioned candidate route.",
+            RoutePlanIn,
+            "route:write",
+        ),
+        (
+            route_validate,
+            "route.validate",
+            "Validate a route deterministically.",
+            RouteValidateIn,
+            "route:write",
+        ),
         (
             mission_simulate,
             "mission.simulate",
             "Run a deterministic simulation.",
             MissionSimulateIn,
+            "mission:simulate",
         ),
         (
             workorder_create,
             "workorder.create",
             "Create an idempotent work order.",
             WorkorderCreateIn,
+            "workorder:write",
         ),
-        (receipt_get, "receipt.get", "Read simulated receipts.", ReceiptGetIn),
-        (knowledge_query, "knowledge.query", "Query graph and vector evidence.", KnowledgeQueryIn),
-    ):
-        _register(server, fn, name=tool_name, description=description, model=model)
+        (receipt_get, "receipt.get", "Read simulated receipts.", ReceiptGetIn, "mission:read"),
+        (
+            knowledge_query,
+            "knowledge.query",
+            "Query graph and vector evidence.",
+            KnowledgeQueryIn,
+            "knowledge:read",
+        ),
+    )
+    for fn, tool_name, description, model, scope in registrations:
+        if cfg.enabled_tools is not None and tool_name not in cfg.enabled_tools:
+            continue
+        _register(
+            server,
+            fn,
+            name=tool_name,
+            description=description,
+            model=model,
+            required_scope=scope,
+            auth_required=cfg.auth.enabled,
+        )
 
     return server

@@ -1,11 +1,11 @@
 # SkyOps Agent
 
-可恢复、可审批、可观测的无人机巡检 Agent 后端。当前已完成 **Step 10：设备 GraphRAG 与混合检索**。
+可恢复、可审批、可观测的无人机巡检 Agent 后端。**Step 0—12 已全部完成并通过最终验收（126 项测试）**；主线是规范 MCP 工程，业务工具仅作确定性样例。
 
 ## 边界
 
 - 新项目独立实现，参考项目和旧项目保持只读。
-- 当前只提供应用配置、错误模型、JSON 日志、数据库迁移框架及健康检查。
+- 提供 LangGraph 可恢复运行、官方 MCP 工具层、OIDC/RBAC、审批 Grant、Outbox、OpenTelemetry 和真实协议测试。
 - 仿真、录像回放和未来真实设备接入必须明确区分。
 - 默认不启用外部模型和真实设备写入。
 
@@ -44,6 +44,16 @@ make run
 - `GET /health/live`：进程存活，不检查依赖。
 - `GET /health/ready`：真实执行 `SELECT 1` 检查数据库。
 
+### MCP 快速开始
+
+```bash
+make mcp-run
+# 另一个终端：真实 initialize → tools/list → tools/call
+make mcp-smoke
+```
+
+MCP 配置位于 `config/mcp.server.json`，包含 Server、Client、OIDC、工具白名单和观测配置，不在 JSON 中保存 Token。完整学习路径见 **[docs/mcp/README.md](docs/mcp/README.md)**。
+
 ## 常用命令
 
 | 命令 | 用途 |
@@ -57,6 +67,9 @@ make run
 | `make eval` | 启动全新 PostgreSQL 容器并生成系统评测报告 |
 | `make check` | 静态检查 + 单元测试 |
 | `make docker-up` | 启动并等待 PostgreSQL 健康 |
+| `make run` | 启动 FastAPI 应用 |
+| `make mcp-run` | 按 `config/mcp.server.json` 启动 MCP Server |
+| `make mcp-smoke` | 真实执行 MCP initialize/list/call 并关闭连接 |
 | `make db-check` | 使用 asyncpg 实际连接数据库 |
 | `make migrate` | 执行 Alembic 迁移 |
 | `make docker-down` | 停止基础设施，默认保留数据卷 |
@@ -68,6 +81,8 @@ src/skyops/        应用包
   api/             FastAPI 接口与健康检查
   core/            配置、错误和日志
   db/              元数据与会话
+  mcp/             MCP 配置、Server、Client、OIDC 与工具注册
+config/mcp.server.json  非密 MCP 配置组
 migrations/        Alembic 环境及版本
 scripts/           环境检查工具
 tests/
@@ -79,8 +94,19 @@ PLAN.md            分阶段实施计划
 SPEC.md            产品与技术基线
 ```
 
+## 文档导航
+
+- **[MCP 搭建与学习指南](docs/mcp/README.md)**：配置、注册、Schema、生命周期、OIDC/Scope、Trace。
+- [架构总览](docs/architecture/overview.md)：MCP 主线图与调用时序。
+- [核心 Bad Case](docs/engineering/bad-cases.md)：真实问题与回归测试。
+- [技术复盘](docs/engineering/retrospective.md)：取舍、负结果和工程债。
+- [面试问答](docs/interview/mcp-backend-qna.md)：20 个主线问题。
+- [简历证据映射](docs/resume-evidence.md)：每句文案对应代码与测试。
+- [安全说明](SECURITY.md) 与 [来源说明](NOTICE.md)。
+
 ## 当前限制
 
-- 尚未接入真实无人机；MCP 写入目前仅用于仿真与协议验证。OIDC 默认仅在本地开发关闭，真实联调使用 Keycloak。
+- 尚未接入真实无人机；部分 MCP 写入仍是进程内协议样例。OIDC 默认仅在本地开发关闭，真实联调使用 Keycloak。
+- 本次未接入 YOLO/VLM、ByteTrack 或模型训练，不将录像/多模态列为已验收能力。
 - Docker 不可用时不允许把集成测试跳过视为环境验收通过。
 - 参考项目的历史指标和旧项目输出均不能作为本项目结果。

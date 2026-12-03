@@ -26,6 +26,9 @@
 - **参考**：DevSupport 的 Registry/Schema/超时/审计，TraceOps 的只读 RAG 工具，Nexus 的固定协议和 Grant。
 - **独立实现**：官方 SDK + Streamable HTTP；标准错误、版本、Scope、连接恢复、结果 Schema 与协议测试。
 - **原因**：三个项目分别解决局部问题，直接拼接不能形成一致协议边界。
+- **实际保留**：DevSupport 的 ToolSpec 注册表/统一入口思想，改写为 `registrations + StrictTool`；Nexus 的固定工具白名单与 Grant 思路，接入官方 MCP SDK。
+- **实际新增**：`config/mcp.server.json`、官方 `TokenVerifier + AuthSettings`、配置化 Client、工具级 Scope 与真实 401/Scope/Trace 测试。
+- **代码复制情况**：本轮没有直接复制参考项目源码；仅复用设计模式，避免许可证不清的代码进入公开产物。
 
 ### 权限与审批
 

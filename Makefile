@@ -1,7 +1,7 @@
 UV := $(shell command -v uv 2>/dev/null || echo .tools/python/bin/uv)
 UV_INDEX_URL ?= https://pypi.org/simple
 
-.PHONY: install lock lint format test test-all eval check run docker-up auth-up observe-up docker-down docker-ps db-check ready revision migrate
+.PHONY: install lock lint format test test-all eval check run mcp-run mcp-smoke docker-up auth-up observe-up docker-down docker-ps db-check ready revision migrate
 
 install:
 	$(UV) venv --allow-existing .venv
@@ -33,6 +33,12 @@ check: lint test
 
 run:
 	.venv/bin/uvicorn skyops.main:app --reload --host 0.0.0.0 --port 8000
+
+mcp-run:
+	.venv/bin/python -m skyops.mcp
+
+mcp-smoke:
+	.venv/bin/python scripts/mcp_smoke.py
 
 docker-up:
 	docker compose up -d --wait
