@@ -72,8 +72,14 @@ class ApprovalService:
         task_id: str,
         current_intent: dict[str, Any],
         ttl_seconds: int = 60,
+        commit: bool = True,
     ) -> ExecutionGrant:
-        """Issue (once) and consume a grant atomically in PostgreSQL."""
+        """Issue (once) and consume a grant.
+
+        With ``commit=False`` the caller owns the surrounding transaction and
+        can commit the grant together with task state and events. The standalone
+        claim API keeps the default self-contained commit.
+        """
         approval = await self.session.scalar(
             select(Approval).where(Approval.approval_id == approval_id).with_for_update()
         )
@@ -114,5 +120,8 @@ class ApprovalService:
         # State transition is conditional on the current status even though the row is locked.
         grant.status = "CLAIMED"
         grant.claimed_at = now
-        await self.session.commit()
+        if commit:
+            await self.session.commit()
+        else:
+            await self.session.flush()
         return grant

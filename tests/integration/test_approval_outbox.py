@@ -1,17 +1,20 @@
 import os
 from datetime import UTC, datetime, timedelta
+from unittest.mock import patch
 
 import pytest
 import pytest_asyncio
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from skyops.db.base import Base
-from skyops.db.models import OutboxMessage, TaskRecord
+from skyops.db.models import ExecutionGrant, OutboxMessage, TaskEventRecord, TaskRecord
 from skyops.domain.grants import GrantError
 from skyops.domain.ids import new_task_id
 from skyops.security.rbac import Principal
 from skyops.services.approval_service import ApprovalService
 from skyops.services.outbox_service import OutboxError, OutboxService
+from skyops.services.task_service import TaskService
 
 pytestmark = pytest.mark.integration
 
@@ -212,3 +215,76 @@ async def test_expired_delivering_lease_is_claimed_by_new_owner(session) -> None
     assert stale.value.code == "OUTBOX_STALE_FENCE"
     assert await service.ack(record.outbox_id, owner="worker-b", fence=recovered.fence) is True
     assert await service.ack(record.outbox_id, owner="worker-b", fence=recovered.fence) is False
+
+
+@pytest.mark.asyncio
+async def test_grant_and_task_changes_roll_back_together(session) -> None:
+    service = TaskService(session)
+    record, _ = await service.create_task(
+        {
+            "asset_id": "ast_pump_0001",
+            "goal": "demo",
+            "requester_id": "inspector-1",
+            "idempotency_key": new_task_id(),
+        }
+    )
+    waiting = await service.execute(record.task_id)
+    assert waiting.state == "WAITING_APPROVAL"
+    task_id = record.task_id
+    intent = {
+        "task_id": task_id,
+        "asset_id": record.asset_id,
+        "goal": record.goal,
+        "route_version": 1,
+    }
+    approval_id = await _approved(session, record.task_id, intent)
+
+    original_append = TaskService._append_event
+
+    async def fail_on_grant_event(self, task, event_type, actor, payload):  # type: ignore[no-untyped-def]
+        if event_type == "grant_claimed":
+            raise RuntimeError("injected failure after grant flush")
+        await original_append(self, task, event_type, actor, payload)
+
+    with patch.object(TaskService, "_append_event", fail_on_grant_event):
+        with pytest.raises(RuntimeError, match="injected failure"):
+            await service.execute(task_id, approval_id=approval_id)
+
+    # The approval itself was committed earlier and remains valid, but neither
+    # its grant nor any task execution changes may survive the injected failure.
+    refreshed = await session.get(TaskRecord, task_id)
+    assert refreshed is not None and refreshed.state == "WAITING_APPROVAL"
+    grants = (
+        await session.scalars(
+            select(ExecutionGrant).where(ExecutionGrant.approval_id == approval_id)
+        )
+    ).all()
+    assert grants == []
+    events = (
+        await session.scalars(
+            select(TaskEventRecord).where(
+                TaskEventRecord.task_id == task_id,
+                TaskEventRecord.event_type == "grant_claimed",
+            )
+        )
+    ).all()
+    assert events == []
+
+    # Retrying the same approved intent now succeeds exactly once.
+    completed = await service.execute(task_id, approval_id=approval_id)
+    assert completed.state == "SUCCEEDED"
+    grants = (
+        await session.scalars(
+            select(ExecutionGrant).where(ExecutionGrant.approval_id == approval_id)
+        )
+    ).all()
+    assert len(grants) == 1 and grants[0].status == "CLAIMED"
+    events = (
+        await session.scalars(
+            select(TaskEventRecord).where(
+                TaskEventRecord.task_id == task_id,
+                TaskEventRecord.event_type == "grant_claimed",
+            )
+        )
+    ).all()
+    assert len(events) == 1

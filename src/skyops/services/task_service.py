@@ -236,7 +236,14 @@ class TaskService:
         machine = await self._machine_for(record)
 
         if record.state == TaskState.WAITING_APPROVAL.value:
-            return await self._execute_approved(record, machine, approval_id=approval_id)
+            try:
+                return await self._execute_approved(record, machine, approval_id=approval_id)
+            except Exception:
+                # The approved grant, task state and events share one transaction.
+                # Direct callers and the FastAPI request lifecycle both roll back
+                # cleanly instead of consuming a grant without executing the task.
+                await self.session.rollback()
+                raise
 
         asset = find_asset(record.asset_id)
         assert asset is not None
@@ -338,7 +345,7 @@ class TaskService:
         }
         try:
             grant = await ApprovalService(self.session).issue_and_claim(
-                approval_id, task_id=record.task_id, current_intent=intent
+                approval_id, task_id=record.task_id, current_intent=intent, commit=False
             )
         except GrantError as exc:
             raise ServiceError(exc.code, exc.message, 409) from exc
@@ -374,6 +381,7 @@ class TaskService:
                 actor="system",
                 note=";".join(reasons),
             )
+        # Commit the claimed grant, task state and all events atomically.
         await self.session.commit()
         return ExecuteResult(
             record.task_id, record.state, record.version, evidence_ids, verification
