@@ -19,8 +19,9 @@
 
 同时满足以下条件才开始，否则保持待办：
 
+- 复用 Deep Research 和黑马点评已有基础，**不重复学习多 Agent/RAG、Outbox 或事务原理**。
 - 已完成 MCP 工具调用、一次性审批和 Trace 三份教程。
-- 能讲清 LangGraph Checkpointer、Grant、Outbox 与业务事务的边界。
+- 能对照说明自研 JSONB 检查点与 LangGraph Checkpointer，以及 SkyOps 中已修复的 Grant/Outbox 边界。
 - 有一份固定、无泄漏的任务集和确定性 Verifier。
 - 明确目标岗位需要后训练，而不只是看到新名词。
 - 已先在 CPU/无卡环境完成数据、工具和评测预检。
