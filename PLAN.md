@@ -26,8 +26,8 @@
 
 ## 当前状态
 
-- **Step 0—Step 4 已完成；下一步为 Step 5，尚未开始。**
-- 当前已完成最小纵向闭环（API + 服务 + 仿真 + 持久化），尚未引入 LangGraph/MCP/模型。
+- **Step 0—Step 5 已完成；下一步为 Step 6，尚未开始。**
+- 当前已完成 LangGraph 状态图 + PostgreSQL Checkpointer + Interrupt/HITL。
 - Step 0 证据：`docs/research/code-inventory.md`；Step 1 证据：`SPEC.md`、`docs/architecture/`、`docs/adr/README.md`、`docs/research/reuse-matrix.md`、`docs/research/step1-review.md`。
 - Step 2 证据：`docs/research/step2-verification.md`；Step 3 证据：`docs/research/step3-verification.md`。
 
@@ -85,7 +85,8 @@
 
 ### Step 5：LangGraph 状态图、持久化与人工中断
 
-- [ ] 将最小链路迁移到显式 LangGraph 状态图，明确 Node/Edge/Reducer。
+- [x] **状态：已完成（2026-12-03）**
+- 将最小链路迁移到显式 LangGraph 状态图，明确 Node/Edge/Reducer。
 - 接入 PostgreSQL Checkpointer，区分当前任务执行态与跨任务事实 Store。
 - 实现 Interrupt/HITL、取消、超时、幂等恢复和 SSE 断线读取。
 - 对副作用点建立确定性恢复规则。
@@ -162,3 +163,4 @@
 | Step 2 | 已完成 | 2026-12-03 | `docs/research/step2-verification.md`；lint 通过，6 个测试在真实 PostgreSQL 上通过 | 迁移升降级、健康探针、应用启动均实测 |
 | Step 3 | 已完成 | 2026-12-03 | `docs/research/step3-verification.md`；41 个测试在真实 PostgreSQL 上通过 | 仿真器、状态机、Grant、合成数据 |
 | Step 4 | 已完成 | 2026-12-03 | `docs/research/step4-verification.md`；51 个测试在真实 PostgreSQL 上通过 | 闭环 API、幂等、故障不假成功、架构守卫 |
+| Step 5 | 已完成 | 2026-12-03 | `docs/research/step5-verification.md`；57 个测试在真实 PostgreSQL 上通过 | interrupt 恢复、副作用不重复、跨实例恢复 |
