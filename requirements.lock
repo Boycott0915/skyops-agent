@@ -133,6 +133,8 @@ mypy-extensions==1.2.0
     # via
     #   librt
     #   mypy
+neo4j==6.4.1
+    # via skyops-agent (pyproject.toml)
 openai==3.62.2
     # via langfuse
 opentelemetry-api==1.45.3
@@ -206,6 +208,8 @@ packaging==25.0
     #   pytest
 pathspec==1.1.1
     # via mypy
+pgvector==0.5.1
+    # via skyops-agent (pyproject.toml)
 pluggy==1.7.0
     # via pytest
 protobuf==7.36.2
@@ -258,6 +262,8 @@ python-dotenv==1.2.4
     #   uvicorn
 python-multipart==0.0.34
     # via mcp
+pytz==2026.6
+    # via neo4j
 pyyaml==6.0.4
     # via
     #   langchain-core

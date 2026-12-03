@@ -25,6 +25,8 @@ from pydantic import BaseModel, ConfigDict, Field
 from skyops.demo.fixtures import find_asset, load_fixtures
 from skyops.domain.grants import GrantError, GrantIssuer
 from skyops.domain.ids import new_workorder_id
+from skyops.knowledge.demo import seed_demo_knowledge
+from skyops.knowledge.service import GraphRAGService
 from skyops.simulation.faults import FaultProfile
 from skyops.simulation.simulator import Simulator
 
@@ -103,6 +105,12 @@ class WorkorderCreateIn(_StrictModel):
 class ReceiptGetIn(_StrictModel):
     mission_id: str = Field(min_length=1, max_length=64)
     cursor: int = Field(default=0, ge=0)
+
+
+class KnowledgeQueryIn(_StrictModel):
+    asset_id: str = Field(min_length=1, max_length=64)
+    query: str = Field(min_length=1, max_length=200)
+    limit: int = Field(default=10, ge=1, le=20)
 
 
 class StrictTool(Tool):
@@ -401,6 +409,25 @@ def build_mcp_server(name: str = "skyops") -> FastMCP:
             {"mission_id": mission_id, "items": rows[cursor:], "next_cursor": len(rows)},
         )
 
+    async def knowledge_query(asset_id: str, query: str, limit: int = 10) -> dict[str, Any]:
+        started = time.perf_counter()
+        args = {"asset_id": asset_id, "query": query, "limit": limit}
+        graph, vector = await seed_demo_knowledge()
+        service = GraphRAGService(graph, vector)
+        candidates = await service.query(asset_id, query, limit=limit)
+        items = [
+            {
+                "candidate_id": item.candidate_id,
+                "kind": item.kind,
+                "source": item.source,
+                "score": item.score,
+                "source_ids": item.source_ids,
+                "metadata": item.metadata,
+            }
+            for item in candidates
+        ]
+        return _ok("knowledge.query", started, args, {"items": items, "total": len(items)})
+
     for fn, tool_name, description, model in (
         (asset_get, "asset.get", "Look up a synthetic asset by ID.", AssetGetIn),
         (asset_search, "asset.search", "List synthetic assets by site/type.", AssetSearchIn),
@@ -438,6 +465,7 @@ def build_mcp_server(name: str = "skyops") -> FastMCP:
             WorkorderCreateIn,
         ),
         (receipt_get, "receipt.get", "Read simulated receipts.", ReceiptGetIn),
+        (knowledge_query, "knowledge.query", "Query graph and vector evidence.", KnowledgeQueryIn),
     ):
         _register(server, fn, name=tool_name, description=description, model=model)
 

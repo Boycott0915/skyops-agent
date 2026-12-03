@@ -86,6 +86,7 @@ async def test_initialize_and_list_tools(mcp_url: str) -> None:
             "mission.simulate",
             "workorder.create",
             "receipt.get",
+            "knowledge.query",
         } <= names
         for tool in tools.tools:
             assert tool.inputSchema.get("type") == "object"
@@ -268,3 +269,19 @@ async def test_telemetry_get(mcp_url: str) -> None:
         assert result["error"] is None
         assert result["data"]["window"] == "current"
         assert len(result["data"]["points"]) == 2
+
+
+@pytest.mark.asyncio
+async def test_graphrag_is_available_through_mcp(mcp_url: str) -> None:
+    async with open_session(mcp_url) as session:
+        result = _structured(
+            await session.call_tool(
+                "knowledge.query",
+                {"asset_id": "ast_pump_0001", "query": "belt history", "limit": 10},
+            )
+        )
+        assert result["error"] is None
+        assert result["data"]["total"] > 0
+        sources = {source for item in result["data"]["items"] for source in item["source_ids"]}
+        assert "wo_hist_0001" in sources
+        assert "man_pump_01" in sources

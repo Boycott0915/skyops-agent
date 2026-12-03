@@ -26,8 +26,8 @@
 
 ## 当前状态
 
-- **Step 0—Step 9 已完成；Step 10 正在执行。**
-- 一期发布候选已通过，当前扩展设备 GraphRAG 与同条件评测。
+- **Step 0—Step 10 已完成；Step 11 正在执行。**
+- GraphRAG 与真实 Neo4j/pgvector 已验收，当前实现 PostGIS 与约束航线。
 - Step 0 证据：`docs/research/code-inventory.md`；Step 1 证据：`SPEC.md`、`docs/architecture/`、`docs/adr/README.md`、`docs/research/reuse-matrix.md`、`docs/research/step1-review.md`。
 - Step 2 证据：`docs/research/step2-verification.md`；Step 3 证据：`docs/research/step3-verification.md`。
 
@@ -132,7 +132,8 @@
 
 ### Step 10：设备 GraphRAG 与混合检索
 
-- [ ] 建设设备—部件—缺陷—工单—规范图谱，处理实体对齐、来源、时效和权限。
+- [x] **状态：已完成（2026-12-03）**
+- 建设设备—部件—缺陷—工单—规范图谱，处理实体对齐、来源、时效和权限。
 - 融合图路径、BM25、向量、RRF 与 Rerank。
 - 完成 Vector-only / Graph-only / Graph+Vector 同条件对照。
 - **验收**：独立多跳测试集、有效引用、失败样本、延迟/成本报告齐全。
@@ -172,3 +173,4 @@
 | Step 7 | 已完成 | 2026-12-03 | `docs/research/step7-verification.md`；95 个测试通过 | OIDC/RBAC、Grant 单次消费、Outbox 租约/Fence |
 | Step 8 | 已完成 | 2026-12-03 | `docs/research/step8-verification.md`；102 个测试通过 | OTel 跨进程传播、Langfuse、不可变 Manifest、只读回放 |
 | Step 9 | 已完成 | 2026-12-03 | `docs/research/step9-verification.md`、`docs/reports/step9-eval.json`；104 个测试、11/11 系统场景 | 全新容器评测与发布候选 |
+| Step 10 | 已完成 | 2026-12-03 | `docs/research/step10-verification.md`、`docs/reports/graphrag-eval.json`；111 个测试通过 | Neo4j/pgvector 实测、RRF、对照含负结果 |

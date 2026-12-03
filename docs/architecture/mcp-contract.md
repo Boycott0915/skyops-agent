@@ -27,6 +27,7 @@
 | `asset.search` | `asset:read` | `site_id?, asset_type?, query?, limit` | 返回受限列表，限制上限 |
 | `workorder.search` | `workorder:read` | `asset_id?, status?, time_range?, limit` | 返回历史工单及来源，不代表当前事实 |
 | `manual.search` | `knowledge:read` | `query, asset_type?, limit` | 返回文档片段、版本、页码与引用 |
+| `knowledge.query` | `knowledge:read` | `asset_id, query, limit` | 图路径与向量候选经 RRF/重排，返回来源列表 |
 | `telemetry.get` | `asset:read` | `asset_id, window` | 返回合成遥测及时间范围 |
 | `route.plan` | `route:write` | `asset_ids, constraints` | 创建新候选 RoutePlan 版本，不执行 |
 | `route.validate` | `route:write` | `route_id, expected_version` | 返回合法/非法及全部原因，不自动修复 |
