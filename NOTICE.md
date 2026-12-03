@@ -11,6 +11,7 @@
 | `harness-agent-platform/platform/python/product_tool_mcp.py` | 固定工具白名单、严格输入、写操作 Grant | 官方 Streamable HTTP、Pydantic Schema、OIDC/Scope 与 Grant |
 | `harness-agent-platform/platform/python/product_grants.py` | 意图摘要、过期、单次消费 | 独立 Approval/ExecutionGrant 数据模型与行锁 |
 | `harness-agent-platform/platform/python/product_outbox_author.py` | 租约、Fence、ACK、恢复 | 独立 SQLAlchemy Outbox |
+| MCP Python SDK v1.30.0（MIT） | Quickstart 的 Tool/Resource/Prompt 组织、ClientSession 与 Streamable HTTP 生命周期 | `examples/mcp_quickstart/` 按学习目标独立编写；核心服务使用同一官方 API |
 | AIOps/TraceOps 参考包 | 证据、执行台账、故障验证 | 合成 Simulator 与 Verifier，不复制源码 |
 
 ## 许可证边界

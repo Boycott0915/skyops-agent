@@ -19,14 +19,17 @@
 - `docs/engineering/retrospective.md`：简化方向、工程债与负结果。
 - `docs/interview/mcp-backend-qna.md`：20 个主线问答。
 - `docs/resume-evidence.md`：简历声明与代码/测试逐项映射。
+- `docs/research/tutorial-technology-comparison.md`：官方 MCP/LangGraph/Langfuse 与全部参考项目的逐项技术对照。
+- `examples/mcp_quickstart/`：官方风格 Tool/Resource/Prompt/Client 最小可运行示例。
 - `NOTICE.md`、`SECURITY.md`：来源、许可证和安全边界。
 
 ## 最终实测
 
 ```text
-make lint：通过（64 个源文件）
-make test-all：126 passed，1 个上游 PendingDeprecationWarning
-MCP 专项：20 passed
+make lint：通过（68 个源文件）
+make test-all：127 passed，1 个上游 PendingDeprecationWarning
+MCP 专项：21 passed
+  - 1 个官方风格 Tool/Resource/Prompt 入门测试
   - 15 个协议/Schema/工具测试
   - 4 个真实鉴权/Scope 测试
   - 1 个 Client/Server Trace 测试

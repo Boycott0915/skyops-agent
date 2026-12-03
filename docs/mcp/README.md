@@ -2,7 +2,21 @@
 
 本项目的重点不是设备或订单业务，而是一个可复用的 MCP 工程模板：**配置 → Server → Tool 注册 → 严格 Schema → Client 生命周期 → 鉴权 → Trace → 协议测试**。
 
-## 1. 目录与职责
+## 1. 先跑官方风格入门示例
+
+项目锁定 **MCP Python SDK v1.30.0**。官方最新 main/v2 已提供不同的高层 API，不要把两套示例混用；对应文档是 <https://py.sdk.modelcontextprotocol.io/v1/>。
+
+先运行 `examples/mcp_quickstart/`：它用官方 `@mcp.tool()`、`@mcp.resource()`、`@mcp.prompt()` 和 `ClientSession`，展示 Tools、Resources、Prompts 的最小真实网络闭环。入门示例不包含数据库、鉴权或自定义注册。
+
+```bash
+.venv/bin/python examples/mcp_quickstart/server.py
+# 另一个终端
+.venv/bin/python examples/mcp_quickstart/client.py
+```
+
+理解后再进入下面的 SkyOps 加固实现。
+
+## 2. 目录与职责
 
 ```text
 config/mcp.server.json             非密配置组
@@ -17,7 +31,7 @@ tests/integration/test_mcp_*.py    真实网络协议、鉴权与 Trace 测试
 
 参考项目复用的是工具注册表、统一错误/审计入口和工具白名单思想；MCP 传输、会话和鉴权使用官方 SDK，没有复制其业务代码。
 
-## 2. 规范配置组
+## 3. 规范配置组
 
 `config/mcp.server.json` 分为四组：
 
@@ -43,7 +57,7 @@ print(config.client.url)
 
 可通过 `SKYOPS_MCP_CONFIG=/path/to/mcp.json` 指定另一份配置。
 
-## 3. 启动 Server 与真实 Client
+## 4. 启动 Server 与真实 Client
 
 ```bash
 make install
@@ -69,7 +83,7 @@ HTTP connection
   → 关闭 ClientSession / transport / HTTP client
 ```
 
-## 4. 工具注册与严格 Schema
+## 5. 工具注册与严格 Schema
 
 每个工具有四部分：普通 Python 函数、输入 Model、描述、Scope。
 
@@ -101,7 +115,7 @@ def asset_get(asset_id: str) -> dict[str, Any]:
 
 > 当前 SDK 没有直接注册既有 Tool 对象的公开 API，因此 `_tool_manager._tools` 是明确标注的私有适配点。升级 SDK 时应优先运行协议测试，并在有公开 API 后替换它。
 
-## 5. Client/Server 生命周期
+## 6. Client/Server 生命周期
 
 `ConfiguredMCPClient.session()` 用一个 `async with` 管理三层资源：
 
@@ -119,7 +133,7 @@ async with (
 
 本项目选择 `json_response=True + stateless_http=True`。它仍然是 **Streamable HTTP**，不是旧 SSE transport；该组合适合无状态工具调用和干净测试关闭。
 
-## 6. OIDC 与工具 Scope
+## 7. OIDC 与工具 Scope
 
 Server 使用官方两个扩展点：
 
@@ -147,7 +161,7 @@ SKYOPS_MCP_TOKEN='<access-token>' make mcp-smoke
 
 生产环境还应在入口启用 TLS、限制 issuer/audience、使用远程 JWKS，并按部署情况启用 RFC 8707 resource 校验。
 
-## 7. 可观测性
+## 8. 可观测性
 
 - Client 在 `mcp.call` Span 中调用工具。
 - HTTP Header 注入 W3C `traceparent`。
@@ -163,9 +177,12 @@ SKYOPS_MCP_TOKEN='<access-token>' make mcp-smoke
 
 测试会断言 Client Span 与 Server Span 的 Trace ID 相同。
 
-## 8. 必跑测试
+## 9. 必跑测试
 
 ```bash
+# 官方风格 Tool/Resource/Prompt 入门（真实网络）
+.venv/bin/pytest tests/integration/test_mcp_quickstart.py -q
+
 # 配置、白名单、Schema
 .venv/bin/pytest tests/unit/test_mcp_config.py -q
 

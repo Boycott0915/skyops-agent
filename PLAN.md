@@ -26,8 +26,8 @@
 
 ## 当前状态
 
-- **Step 0—Step 12 已全部完成；项目定稿。**
-- 最终全量 126 项测试通过；MCP 主线、学习文档、Bad Case、面试问答与简历证据均已复核。
+- **Step 0—Step 12 已全部完成；项目定稿，并完成参考教程/技术覆盖复核。**
+- 最终全量测试通过；MCP 主线、学习文档、Bad Case、面试问答、简历证据与教程覆盖矩阵均已复核。
 - Step 0 证据：`docs/research/code-inventory.md`；Step 1 证据：`SPEC.md`、`docs/architecture/`、`docs/adr/README.md`、`docs/research/reuse-matrix.md`、`docs/research/step1-review.md`。
 - Step 2 证据：`docs/research/step2-verification.md`；Step 3 证据：`docs/research/step3-verification.md`。
 
@@ -88,7 +88,7 @@
 - [x] **状态：已完成（2026-12-03）**
 - 将最小链路迁移到显式 LangGraph 状态图，明确 Node/Edge/Reducer。
 - 接入 PostgreSQL Checkpointer，区分当前任务执行态与跨任务事实 Store。
-- 实现 Interrupt/HITL、取消、超时、幂等恢复和 SSE 断线读取。
+- 实现 Interrupt/HITL、取消、幂等恢复和有序事件读取；SSE 流式接口未列入最终验收。
 - 对副作用点建立确定性恢复规则。
 - **验收**：逐节点杀死 Worker 的恢复测试通过；审批中断/恢复通过；重复恢复不重复执行副作用。
 
@@ -134,7 +134,7 @@
 
 - [x] **状态：已完成（2026-12-03）**
 - 建设设备—部件—缺陷—工单—规范图谱，处理实体对齐、来源、时效和权限。
-- 融合图路径、BM25、向量、RRF 与 Rerank。
+- 融合图路径、向量、RRF 与透明 Lexical Reranker；BM25/语义 Reranker 未实现。
 - 完成 Vector-only / Graph-only / Graph+Vector 同条件对照。
 - **验收**：独立多跳测试集、有效引用、失败样本、延迟/成本报告齐全。
 
@@ -176,4 +176,4 @@
 | Step 9 | 已完成 | 2026-12-03 | `docs/research/step9-verification.md`、`docs/reports/step9-eval.json`；104 个测试、11/11 系统场景 | 全新容器评测与发布候选 |
 | Step 10 | 已完成 | 2026-12-03 | `docs/research/step10-verification.md`、`docs/reports/graphrag-eval.json`；111 个测试通过 | Neo4j/pgvector 实测、RRF、对照含负结果 |
 | Step 11 | 已完成 | 2026-12-03 | `docs/research/step11-verification.md`、`docs/reports/route-eval.json`；126 个测试通过 | PostGIS/A*/OR-Tools 仅作工具样例，无虚构优化率 |
-| Step 12 | 已完成 | 2026-12-03 | `docs/research/step12-verification.md`；126 个测试、20 个 MCP 专项、真实 smoke | 完成 MCP 配置/鉴权/Client/文档定稿；明确不验收多模态权重 |
+| Step 12 | 已完成 | 2026-12-03 | `docs/research/step12-verification.md`、`tutorial-technology-comparison.md`；127 个测试、21 个 MCP 专项、真实 smoke | 完成 MCP 配置/鉴权/Client/文档定稿；明确不验收多模态权重 |

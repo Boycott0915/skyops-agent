@@ -4,6 +4,8 @@
 > 日期：2026-12-03  
 > 项目性质：实习期间自主预研项目；从 0 到 1 独立实现。  
 > 核心目标：证明 Agent 后端的任务编排、工具治理、可靠执行、人工审批与可观测能力，而不是训练模型或真实飞控。
+>
+> 本文是 Step 1 设计基线；最终实现与参考教程的覆盖差异以 `docs/research/tutorial-technology-comparison.md` 为准。早期目标不代表全部已交付。
 
 ## 1. 项目定义
 
@@ -20,7 +22,7 @@ SkyOps Agent 面向无人机巡检与工单协同场景，接收巡检目标后�
 3. 独立 MCP Streamable HTTP Client/Server，包含能力发现、Schema、版本、错误、超时和审计。
 4. OIDC 身份、RBAC/Scope、只读与写工具分权、一次性 Approval Grant。
 5. 幂等提交、回执对账、恢复、取消和重复副作用防护。
-6. FastAPI + SSE、OpenTelemetry 链路、模型观测与 Run Manifest。
+6. FastAPI + 有序事件轮询、OpenTelemetry 链路、模型观测与 Run Manifest；SSE 未列入最终验收。
 7. 合成数据、确定性仿真、故障注入、正常/异常/安全/恢复测试和部署文档。
 
 ### 2.2 一期明确不做

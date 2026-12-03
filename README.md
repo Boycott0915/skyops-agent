@@ -1,6 +1,6 @@
 # SkyOps Agent
 
-可恢复、可审批、可观测的无人机巡检 Agent 后端。**Step 0—12 已全部完成并通过最终验收（126 项测试）**；主线是规范 MCP 工程，业务工具仅作确定性样例。
+可恢复、可审批、可观测的无人机巡检 Agent 后端。**Step 0—12 已全部完成并通过最终验收（127 项测试）**；主线是规范 MCP 工程，业务工具仅作确定性样例。
 
 ## 边界
 
@@ -52,7 +52,7 @@ make mcp-run
 make mcp-smoke
 ```
 
-MCP 配置位于 `config/mcp.server.json`，包含 Server、Client、OIDC、工具白名单和观测配置，不在 JSON 中保存 Token。完整学习路径见 **[docs/mcp/README.md](docs/mcp/README.md)**。
+MCP 配置位于 `config/mcp.server.json`，包含 Server、Client、OIDC、工具白名单和观测配置，不在 JSON 中保存 Token。完整学习路径见 **[docs/mcp/README.md](docs/mcp/README.md)**；零基础先运行 `examples/mcp_quickstart/` 的官方风格 Tool/Resource/Prompt 示例。
 
 ## 常用命令
 
@@ -96,6 +96,7 @@ SPEC.md            产品与技术基线
 
 ## 文档导航
 
+- **[参考教程与技术覆盖对照](docs/research/tutorial-technology-comparison.md)**：逐项说明一致、简化、替代和未覆盖的技术。
 - **[MCP 搭建与学习指南](docs/mcp/README.md)**：配置、注册、Schema、生命周期、OIDC/Scope、Trace。
 - [架构总览](docs/architecture/overview.md)：MCP 主线图与调用时序。
 - [核心 Bad Case](docs/engineering/bad-cases.md)：真实问题与回归测试。

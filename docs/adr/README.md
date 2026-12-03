@@ -20,7 +20,7 @@
 
 **后果**：需要额外的协议互操作测试，但能形成可验证的工具边界。
 
-**SDK 实现约束（Step 6 实测）**：FastMCP 的函数签名模型会在业务函数执行前丢弃额外字段，因此使用严格 `Tool` 子类，在过滤前用 Pydantic 校验原始参数。MCP Server 使用 `json_response=True + stateless_http=True`，仍是标准 Streamable HTTP；这既支持 JSON 响应，也避免测试结束后遗留 SSE 写入任务。Step 8 再注入 Run ID 与完整 Trace 元数据。
+**SDK 实现约束（Step 6 实测）**：FastMCP 的函数签名模型会在业务函数执行前丢弃额外字段，因此使用严格 `Tool` 子类，在过滤前用 Pydantic 校验原始参数。MCP Server 使用 `json_response=True + stateless_http=True`，仍是标准 Streamable HTTP；这既支持 JSON 响应，也避免测试结束后遗留 SSE 写入任务。Step 8 最终验收确认 Client/Server Trace Context 传播；独立工具调用无关联业务 Run 时 `run_id=null`。
 
 ## ADR-003：模块化单体，不先做微服务和 Temporal
 

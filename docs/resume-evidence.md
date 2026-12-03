@@ -9,7 +9,7 @@
 - 基于官方 MCP Python SDK 搭建 Streamable HTTP 工具服务，集中管理 Server/Client/OIDC 配置，注册 12 个严格 Schema 工具；实现工具白名单、统一错误/审计信封、原始参数校验和配置化 Client 生命周期，并以真实 MCP Client 完成协议互操作测试。
 - 使用 LangGraph + PostgreSQL Checkpointer 实现可中断/恢复的 Agent 运行链路，将图状态与审批、Grant、Outbox 等权威业务事实分离，验证跨实例恢复、审批拒绝和恢复后副作用不重复。
 - 接入 RS256 OIDC/JWKS、RBAC 与工具级 Scope，写操作增加一次性 Grant、参数摘要绑定和幂等控制；Outbox 通过行锁、租约、Fence 与 ACK 覆盖重试、崩溃和结果未知场景。
-- 建立 OpenTelemetry Client/Server Trace 传播、Langfuse 模型摘要适配和不可变 Run Manifest；使用 Testcontainers 完成 11 个系统场景，最终全量 126 项测试通过。
+- 建立 OpenTelemetry Client/Server Trace 传播、Langfuse 模型摘要适配和不可变 Run Manifest；使用 Testcontainers 完成 11 个系统场景，最终全量 127 项测试通过。
 
 ## 可选扩展句（空间允许才使用）
 
@@ -25,7 +25,7 @@
 | LangGraph 恢复 | `src/skyops/runtime/graph.py` | `test_runtime_graph.py` |
 | Grant/Outbox | `services/approval_service.py`、`services/outbox_service.py` | `test_approval_outbox.py` |
 | OTel/Langfuse | `observability/` | `test_otel_mcp.py`、`test_observability.py` |
-| 11 场景与 126 测试 | `eval/run.py`、`tests/` | `docs/reports/step9-eval.json`、最终验证记录 |
+| 11 场景与 127 测试 | `eval/run.py`、`tests/` | `docs/reports/step9-eval.json`、最终验证记录 |
 | GraphRAG 负结果 | `src/skyops/knowledge/`、`eval/graphrag_eval.py` | `docs/reports/graphrag-eval.json` |
 
 ## 不应写入简历的内容

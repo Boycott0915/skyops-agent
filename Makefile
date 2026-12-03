@@ -12,13 +12,13 @@ lock:
 	$(UV) pip compile pyproject.toml --extra dev --index-url $(UV_INDEX_URL) -o requirements.lock
 
 format:
-	.venv/bin/ruff format src tests scripts migrations eval
-	.venv/bin/ruff check --fix src tests scripts migrations eval
+	.venv/bin/ruff format src tests scripts migrations eval examples
+	.venv/bin/ruff check --fix src tests scripts migrations eval examples
 
 lint:
-	.venv/bin/ruff check src tests scripts migrations eval
-	.venv/bin/ruff format --check src tests scripts migrations eval
-	.venv/bin/mypy src eval
+	.venv/bin/ruff check src tests scripts migrations eval examples
+	.venv/bin/ruff format --check src tests scripts migrations eval examples
+	.venv/bin/mypy src eval examples
 
 test:
 	.venv/bin/pytest -m "not integration"

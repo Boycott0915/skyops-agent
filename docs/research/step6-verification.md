@@ -58,8 +58,8 @@ make test-all（真实 PostgreSQL）: 71 passed
 ## 明确边界
 
 - 航线算法版本目前为 `fixture.v1`，只证明“候选版本、校验、拒绝”流程；A*/OR-Tools 在 Step 11。
-- `route.plan`、`workorder.create`、回执等当前使用进程内存储，只用于协议验证；Step 7 移入 PostgreSQL 并实施 OIDC/权限。
-- `run_id` 当前允许为 `null`，Step 8 注入真实执行上下文。
+- `route.plan`、`workorder.create`、回执等当时使用进程内存储。**最终复核：部分 MCP 写入样例仍保留进程内实现，并未全部迁移到 PostgreSQL**；数据库审批/Outbox 在独立 API 服务中验证。
+- `run_id` 允许为 `null`；最终验证的是标准 Trace Context 传播，并未实现工具级 Run ID 自动注入。
 - 仿真器只操作内存状态，无真实设备或网络写入。
 
 ## 结论

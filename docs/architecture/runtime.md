@@ -1,10 +1,12 @@
 # 运行时架构与状态机
 
+> 本文同时包含目标运行语义。当前 LangGraph 教学图、TaskService 审批闭环和独立 MCP Server 均已分别验证，但尚未统一成一个完整 Runtime 调用链；具体覆盖差异见 `docs/research/tutorial-technology-comparison.md`。
+
 ## 1. 组件边界
 
 ```mermaid
 flowchart LR
-    U[Inspector / Reviewer / Operator] --> A[FastAPI API + SSE]
+    U[Inspector / Reviewer / Operator] --> A[FastAPI API + 有序事件轮询]
     A --> R[LangGraph Worker]
     R --> M[MCP Client]
     M --> AS[Asset MCP Server]
@@ -117,4 +119,4 @@ stateDiagram-v2
 - MCP 初始化失败、能力发现失败、版本不兼容、超时、非法结果。
 - Grant 过期、审批后改参、Grant 重放。
 - 仿真回执重复、丢失、乱序和错误设备回执。
-- 服务重启、SSE 断连、取消与迟到信号。
+- 服务重启、取消与迟到信号（设计场景；SSE 断连未列入最终验收）。

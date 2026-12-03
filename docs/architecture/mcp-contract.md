@@ -16,10 +16,10 @@
 
 | Server | 职责 | 一期实现 |
 |---|---|---|
-| Asset | 设备、站点、历史工单与当前状态 | 合成 PostgreSQL 数据 |
-| Knowledge | 手册与证据检索 | 一期简单受控检索；GraphRAG 在 Phase C |
-| Route | 候选航线生成与确定性校验 | 一期明确的 fixture/基础算法版本；A*/OR-Tools 后续实现 |
-| Mission | 仿真执行、审批后任务提交、回执读取 | 只写 Simulator，不连接真实无人机 |
+| Asset | 设备、站点、历史工单与当前状态 | 合成 fixture 数据 |
+| Knowledge | 手册与证据检索 | 受控检索；GraphRAG 扩展已接入 `knowledge.query` |
+| Route | 候选航线生成与确定性校验 | MCP 中保留 fixture 契约；独立扩展含 A*/OR-Tools |
+| Mission | 仿真执行、审批后任务提交、回执读取 | 协议样例与 Simulator，不连接真实无人机 |
 
 ## 3. 工具清单
 
@@ -34,8 +34,8 @@
 | `route.plan` | `route:write` | `asset_ids, constraints` | 创建新候选 RoutePlan 版本，不执行 |
 | `route.validate` | `route:write` | `route_id, expected_version` | 返回合法/非法及全部原因，不自动修复 |
 | `mission.simulate` | `mission:simulate` | `simulation_id, mission_id, route_version, fault_profile` | 只改变指定仿真快照；可确定性回放 |
-| `workorder.create` | `workorder:write` | `task_id, idempotency_key, priority, evidence_ids` | 幂等创建，返回真实数据库 ID |
-| `mission.submit` | `mission:write` + 有效 Grant | `mission_id, route_version, grant_id, idempotency_key` | MVP 只提交 Simulator；拒绝无 Grant/过期/改参/重复请求 |
+| `workorder.create` | `workorder:write` | `task_id, idempotency_key, priority, evidence_ids` | 进程内幂等协议样例，返回样例 ID；未迁移到业务数据库 |
+| `mission.submit` | `mission:write` + 有效 Grant | `mission_id, route_version, grant_id, idempotency_key` | 协议样例只验证 Grant 并返回 accepted；拒绝无 Grant/过期/改参/重复请求 |
 | `receipt.get` | `mission:read` | `mission_id, cursor?` | 查询实际回执，不推断成功 |
 
 ## 4. 写工具专项约束
