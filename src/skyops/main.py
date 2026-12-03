@@ -8,6 +8,7 @@ from skyops.api.tasks import router as tasks_router
 from skyops.core.config import get_settings
 from skyops.core.errors import register_request_context
 from skyops.core.logging import configure_logging
+from skyops.observability.otel import configure_telemetry, instrument_fastapi
 
 
 def create_app() -> FastAPI:
@@ -20,6 +21,9 @@ def create_app() -> FastAPI:
     app.include_router(auth_router)
     app.include_router(approvals_router)
     app.include_router(tasks_router)
+    if settings.otel_enabled:
+        provider = configure_telemetry(settings)
+        instrument_fastapi(app, provider)
     return app
 
 

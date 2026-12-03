@@ -1,6 +1,6 @@
 # SkyOps Agent
 
-可恢复、可审批、可观测的无人机巡检 Agent 后端。当前已完成 **Step 7：OIDC/RBAC、审批 Grant 与可靠副作用**。
+可恢复、可审批、可观测的无人机巡检 Agent 后端。当前已完成 **Step 8：OpenTelemetry、Langfuse 与 Run Manifest**。
 
 ## 边界
 

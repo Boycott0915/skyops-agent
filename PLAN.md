@@ -26,8 +26,8 @@
 
 ## 当前状态
 
-- **Step 0—Step 7 已完成；Step 8 正在执行。**
-- 后续继续完成观测、系统评测、GraphRAG、航线和定稿，每步独立验收。
+- **Step 0—Step 8 已完成；Step 9 正在执行。**
+- 继续完成一期系统评测与发布候选，再进入差异化扩展。
 - Step 0 证据：`docs/research/code-inventory.md`；Step 1 证据：`SPEC.md`、`docs/architecture/`、`docs/adr/README.md`、`docs/research/reuse-matrix.md`、`docs/research/step1-review.md`。
 - Step 2 证据：`docs/research/step2-verification.md`；Step 3 证据：`docs/research/step3-verification.md`。
 
@@ -112,7 +112,8 @@
 
 ### Step 8：OpenTelemetry 与模型观测
 
-- [ ] 建立 Trace/Span、跨 API/Worker/MCP 的上下文传播和错误事件。
+- [x] **状态：已完成（2026-12-03）**
+- 建立 Trace/Span、跨 API/Worker/MCP 的上下文传播和错误事件。
 - 接入 Langfuse 或等价模型观测，记录模型、Prompt、Schema、Token、延迟和成本。
 - 实现 Run Manifest，关联代码、配置、模型、工具、索引和策略版本。
 - 区分历史回放与重新执行。
@@ -168,3 +169,4 @@
 | Step 5 | 已完成 | 2026-12-03 | `docs/research/step5-verification.md`；57 个测试在真实 PostgreSQL 上通过 | interrupt 恢复、副作用不重复、跨实例恢复 |
 | Step 6 | 已完成 | 2026-12-03 | `docs/research/step6-verification.md`；71 个测试通过，14 个真实 MCP 协议测试 | 11 个工具、严格 Schema、幂等/仿真/航线契约 |
 | Step 7 | 已完成 | 2026-12-03 | `docs/research/step7-verification.md`；95 个测试通过 | OIDC/RBAC、Grant 单次消费、Outbox 租约/Fence |
+| Step 8 | 已完成 | 2026-12-03 | `docs/research/step8-verification.md`；102 个测试通过 | OTel 跨进程传播、Langfuse、不可变 Manifest、只读回放 |

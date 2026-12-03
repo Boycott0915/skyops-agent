@@ -124,7 +124,7 @@ SkyOps Agent 面向无人机巡检与工单协同场景，接收巡检目标后�
 - PostgreSQL 作为业务事实与任务持久化主库。
 - OIDC（本地 Keycloak）+ JWT RS256 + RBAC/Scope。
 - MQTT 仅作为后续真实适配器；MVP 不启动真实设备写入。
-- OpenTelemetry + OTLP Collector + Jaeger/Prometheus；Langfuse 用于模型调用观测。
+- OpenTelemetry + OTLP Collector + Jaeger；Langfuse 用于模型调用观测。Prometheus 指标扩展留待后续真实需求。
 - Docker Compose、Pytest、Pytest-asyncio、Testcontainers、Ruff 与类型检查。
 - 模型采用可替换接口：离线确定性实现用于测试，OpenAI 兼容实现用于真实演示。
 

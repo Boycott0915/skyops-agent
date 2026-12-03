@@ -31,5 +31,23 @@ services:
       - "8080:8080"
     restart: unless-stopped
 
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:0.114.0
+    profiles: ["observe"]
+    command: ["--config=/etc/otel/collector.yaml"]
+    volumes:
+      - ./deploy/observability/otel-collector.yaml:/etc/otel/collector.yaml:ro
+    ports:
+      - "4318:4318"
+    depends_on:
+      - jaeger
+
+  jaeger:
+    image: jaegertracing/all-in-one:1.62.0
+    profiles: ["observe"]
+    ports:
+      - "16686:16686"
+    restart: unless-stopped
+
 volumes:
   skyops-postgres-data:

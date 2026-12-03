@@ -20,6 +20,12 @@ class Settings(BaseSettings):
     oidc_audience: str = "skyops-api"
     oidc_jwks_url: str | None = None
     oidc_public_key_pem: str | None = None
+    otel_enabled: bool = True
+    otel_exporter_endpoint: str | None = None
+    langfuse_enabled: bool = False
+    langfuse_public_key: str | None = None
+    langfuse_secret_key: str | None = None
+    langfuse_host: str = "http://localhost:3000"
 
     @property
     def is_production(self) -> bool:

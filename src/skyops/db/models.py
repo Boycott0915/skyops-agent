@@ -148,3 +148,12 @@ class OutboxMessage(Base):
     __table_args__ = (
         UniqueConstraint("task_id", "destination", name="uq_outbox_task_destination"),
     )
+
+
+class RunManifestRecord(Base):
+    __tablename__ = "run_manifests"
+
+    run_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    manifest_json: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
+    manifest_hash: Mapped[str] = mapped_column(String(80), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
