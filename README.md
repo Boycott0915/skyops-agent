@@ -1,6 +1,6 @@
 # SkyOps Agent
 
-可恢复、可审批、可观测的无人机巡检 Agent 后端。**Step 0—12 已全部完成并通过最终验收（127 项测试）**；主线是规范 MCP 工程，业务工具仅作确定性样例。
+可恢复、可审批、可观测的无人机巡检 Agent 后端。**Step 0—12 及 Codex 复核收尾已完成（129 项测试）**；主线是规范 MCP 工程，业务工具仅作确定性样例。
 
 ## 边界
 
@@ -96,6 +96,7 @@ SPEC.md            产品与技术基线
 
 ## 文档导航
 
+- **[Codex 复核修复与最终验证](docs/research/codex-followup-verification.md)**：干净克隆、Outbox 接管和授权事务边界。
 - **[参考教程与技术覆盖对照](docs/research/tutorial-technology-comparison.md)**：逐项说明一致、简化、替代和未覆盖的技术。
 - **[MCP 搭建与学习指南](docs/mcp/README.md)**：配置、注册、Schema、生命周期、OIDC/Scope、Trace。
 - [架构总览](docs/architecture/overview.md)：MCP 主线图与调用时序。

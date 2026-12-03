@@ -177,3 +177,4 @@
 | Step 10 | 已完成 | 2026-12-03 | `docs/research/step10-verification.md`、`docs/reports/graphrag-eval.json`；111 个测试通过 | Neo4j/pgvector 实测、RRF、对照含负结果 |
 | Step 11 | 已完成 | 2026-12-03 | `docs/research/step11-verification.md`、`docs/reports/route-eval.json`；126 个测试通过 | PostGIS/A*/OR-Tools 仅作工具样例，无虚构优化率 |
 | Step 12 | 已完成 | 2026-12-03 | `docs/research/step12-verification.md`、`tutorial-technology-comparison.md`；127 个测试、21 个 MCP 专项、真实 smoke | 完成 MCP 配置/鉴权/Client/文档定稿；明确不验收多模态权重 |
+| Codex 复核收尾 | 已完成 | 2026-12-03 | `docs/research/codex-followup-verification.md`；129 个测试、11/11 系统场景 | 补干净克隆文件、修 Outbox 到期接管与授权事务原子性 |

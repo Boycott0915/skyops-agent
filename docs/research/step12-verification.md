@@ -47,3 +47,5 @@ MCP smoke：发现 12 个工具，真实 asset.get 成功，Server 进程干净�
 ## 结论
 
 计划内后端与 MCP 主线已全部完成，文档与代码一致，可作为后续学习和简历替换的证据基线。
+
+后续 Codex 复核又补齐干净克隆、Outbox 到期接管与授权事务原子性；最新证据见 `docs/research/codex-followup-verification.md`（129 项测试、11/11 系统场景）。

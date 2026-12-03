@@ -58,7 +58,7 @@ OTel 负责应用/传输 Trace；Langfuse 适配器记录模型名称、Token、
 
 ## 15. 如何证明测试不是“内部函数自嗨”？
 
-MCP 使用真实端口、Uvicorn 和官方 Client；数据库/图/向量/空间扩展使用真实容器。全量 127 项测试通过，另有独立 11 场景 Testcontainers 系统评测。
+MCP 使用真实端口、Uvicorn 和官方 Client；数据库/图/向量/空间扩展使用真实容器。全量 129 项测试通过，另有独立 11 场景 Testcontainers 系统评测。
 
 ## 16. 有什么负结果？
 
