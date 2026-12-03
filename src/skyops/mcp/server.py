@@ -39,8 +39,9 @@ from skyops.simulation.simulator import Simulator
 TOOL_RESULT_SCHEMA = "skyops.tool-result.v1"
 SERVER_VERSION = "1.0.0"
 _issuer = GrantIssuer()
-# In-memory stores are deliberately process-local for this protocol milestone.
-# Step 7 moves business writes and idempotency into PostgreSQL.
+# Process-local protocol examples: the grant issuer, routes, workorders and
+# receipts are lost when this MCP process restarts. The database-backed
+# approval and Outbox examples live in services/, not in this tool layer.
 _routes: dict[str, dict[str, Any]] = {}
 _workorders: dict[str, dict[str, Any]] = {}
 _workorder_hashes: dict[str, str] = {}

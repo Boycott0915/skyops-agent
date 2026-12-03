@@ -4,8 +4,9 @@ Rules
 -----
 * Every state change goes through ``TaskStateMachine`` and is persisted in the
   same transaction as its event, so the DB can never hold an illegal state.
-* ``execute`` runs the whole loop synchronously for Step 4. Step 5 replaces the
-  inner body with a LangGraph graph; the service API stays the same.
+* ``execute_task`` drives persistent HTTP tasks directly through this service.
+  The independent LangGraph checkpoint example lives in ``runtime/graph.py``;
+  it does not replace this HTTP execution path.
 * ``OUTCOME_UNKNOWN`` from the simulator routes to ``MANUAL_REVIEW`` rather than
   being retried or reported as success.
 """

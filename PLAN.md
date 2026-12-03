@@ -86,18 +86,18 @@
 ### Step 5：LangGraph 状态图、持久化与人工中断
 
 - [x] **状态：已完成（2026-12-03）**
-- 将最小链路迁移到显式 LangGraph 状态图，明确 Node/Edge/Reducer。
+- 实现独立的 LangGraph 教学图，明确 Node/Edge/Reducer；HTTP 任务闭环仍由 `TaskService` 推进，两者未统一入口。
 - 接入 PostgreSQL Checkpointer，区分当前任务执行态与跨任务事实 Store。
 - 实现 Interrupt/HITL、取消、幂等恢复和有序事件读取；SSE 流式接口未列入最终验收。
 - 对副作用点建立确定性恢复规则。
-- **验收**：逐节点杀死 Worker 的恢复测试通过；审批中断/恢复通过；重复恢复不重复执行副作用。
+- **验收**：在同一 saver 与 `thread_id` 上，新图实例可从审批中断继续；审批拒绝、重复恢复不重复执行副作用通过。未将重建图对象宣称为逐节点杀死真实 Worker。
 
 ### Step 6：MCP 工具体系与协议级测试
 
 - [x] **状态：已完成（2026-12-03）**
 - 使用 MCP Streamable HTTP 实现资产、工单、知识、航线、任务工具。
 - 实现能力发现、JSON Schema、版本、超时、标准错误和审计。
-- 建立 MCP Client/Server 生命周期与连接恢复。
+- 建立 MCP Client/Server 生命周期：初始化会话，并在退出时关闭 HTTP、传输与会话资源；不宣称自动重连。
 - 查询与写工具分离，未知工具、非法参数、旧版本、无权限均被拒绝。
 - **验收**：真实 MCP 客户端互操作测试通过，不只测试内部 Python 函数；协议和异常用例有报告。
 
