@@ -26,10 +26,10 @@
 
 ## 当前状态
 
-- **Step 0—Step 2 已于 2026-12-03 完成；下一步为 Step 3，尚未开始。**
-- 当前已完成工程骨架与质量门禁，尚未实现巡检业务。
+- **Step 0—Step 3 已完成；下一步为 Step 4，尚未开始。**
+- 当前已完成工程骨架、领域状态机、Grant、确定性仿真器与合成数据，尚未实现业务 API。
 - Step 0 证据：`docs/research/code-inventory.md`；Step 1 证据：`SPEC.md`、`docs/architecture/`、`docs/adr/README.md`、`docs/research/reuse-matrix.md`、`docs/research/step1-review.md`。
-- Step 2 证据：`docs/research/step2-verification.md`。
+- Step 2 证据：`docs/research/step2-verification.md`；Step 3 证据：`docs/research/step3-verification.md`。
 
 ---
 
@@ -66,7 +66,8 @@
 
 ### Step 3：领域契约、仿真器与演示数据
 
-- [ ] 实现类型安全的领域模型、状态机约束和稳定 ID。
+- [x] **状态：已完成（2026-12-03）**
+- 实现类型安全的领域模型、状态机约束和稳定 ID。
 - 实现可重置的无人机/机场/工单仿真环境，支持状态快照和确定性回放。
 - 内置脱敏/合成设备、地图、手册、工单与巡检用例。
 - 支持超时、重复回执、断连、低电量、禁飞区等可控故障。
@@ -159,3 +160,4 @@
 | Step 0 | 已完成 | 2026-12-03 | `docs/research/code-inventory.md` | 只读盘点完成；Docker/Node/uv/Ruby 限制已记录 |
 | Step 1 | 已完成 | 2026-12-03 | `SPEC.md`、架构/ADR/复用矩阵、`step1-review.md` | 一期范围与契约基线通过复核 |
 | Step 2 | 已完成 | 2026-12-03 | `docs/research/step2-verification.md`；lint 通过，6 个测试在真实 PostgreSQL 上通过 | 迁移升降级、健康探针、应用启动均实测 |
+| Step 3 | 已完成 | 2026-12-03 | `docs/research/step3-verification.md`；41 个测试在真实 PostgreSQL 上通过 | 仿真器、状态机、Grant、合成数据 |
