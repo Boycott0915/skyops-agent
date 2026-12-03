@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import and_, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -64,10 +64,18 @@ class OutboxService:
             await self.session.scalars(
                 select(OutboxMessage)
                 .where(
-                    OutboxMessage.status.in_(["PENDING", "RETRY"]),
-                    OutboxMessage.next_retry_at <= now,
+                    or_(
+                        and_(
+                            OutboxMessage.status.in_(["PENDING", "RETRY"]),
+                            OutboxMessage.next_retry_at <= now,
+                        ),
+                        and_(
+                            OutboxMessage.status == "DELIVERING",
+                            OutboxMessage.lease_until.is_not(None),
+                            OutboxMessage.lease_until <= now,
+                        ),
+                    )
                 )
-                .where((OutboxMessage.lease_until.is_(None)) | (OutboxMessage.lease_until <= now))
                 .order_by(OutboxMessage.created_at)
                 .limit(limit)
                 .with_for_update(skip_locked=True)

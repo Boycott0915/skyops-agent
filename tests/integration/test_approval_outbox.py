@@ -1,4 +1,5 @@
 import os
+from datetime import UTC, datetime, timedelta
 
 import pytest
 import pytest_asyncio
@@ -183,3 +184,31 @@ async def test_outbox_failure_can_be_retried_with_new_fence(session) -> None:
     assert len(retried) == 1
     assert retried[0].fence == fence + 1
     assert retried[0].attempts == 2
+
+
+@pytest.mark.asyncio
+async def test_expired_delivering_lease_is_claimed_by_new_owner(session) -> None:
+    task = await _task(session)
+    service = OutboxService(session)
+    record, _ = await service.enqueue(task.task_id, "simulated-callback", {})
+    first = await service.claim(owner="worker-a", lease_seconds=30)
+    assert len(first) == 1
+    old_fence = first[0].fence
+
+    # Simulate worker A disappearing without calling fail(). The lease expires,
+    # so worker B must be able to recover the same DELIVERING row.
+    first[0].lease_until = datetime.now(UTC) - timedelta(seconds=1)
+    await session.commit()
+    second = await service.claim(owner="worker-b")
+    assert len(second) == 1
+    recovered = second[0]
+    assert recovered.outbox_id == record.outbox_id
+    assert recovered.status == "DELIVERING"
+    assert recovered.fence == old_fence + 1
+    assert recovered.attempts == 2
+
+    with pytest.raises(OutboxError) as stale:
+        await service.ack(record.outbox_id, owner="worker-a", fence=old_fence)
+    assert stale.value.code == "OUTBOX_STALE_FENCE"
+    assert await service.ack(record.outbox_id, owner="worker-b", fence=recovered.fence) is True
+    assert await service.ack(record.outbox_id, owner="worker-b", fence=recovered.fence) is False
