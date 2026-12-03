@@ -23,9 +23,10 @@ from sqlalchemy.orm import selectinload
 
 from skyops.db.models import EvidenceRecord, IdempotencyRecord, TaskEventRecord, TaskRecord
 from skyops.demo.fixtures import find_asset
-from skyops.domain.grants import GrantIssuer
-from skyops.domain.ids import new_approval_id, new_event_id, new_evidence_id, new_grant_id
+from skyops.domain.grants import GrantError
+from skyops.domain.ids import new_event_id, new_evidence_id
 from skyops.domain.state_machine import InvalidTransition, TaskState, TaskStateMachine
+from skyops.services.approval_service import ApprovalService
 from skyops.simulation.faults import FaultProfile
 from skyops.simulation.simulator import Simulator
 
@@ -80,7 +81,7 @@ class TaskService:
     async def _get_task(self, task_id: str) -> TaskRecord:
         record = await self.session.scalar(
             select(TaskRecord)
-            .options(selectinload(TaskRecord.events))
+            .options(selectinload(TaskRecord.events), selectinload(TaskRecord.evidence))
             .where(TaskRecord.task_id == task_id)
         )
         if record is None:
@@ -213,9 +214,13 @@ class TaskService:
         *,
         fault: str | None = None,
         actor: str = "system",
+        approval_id: str | None = None,
     ) -> ExecuteResult:
         record = await self._get_task(task_id)
         machine = await self._machine_for(record)
+
+        if record.state == TaskState.WAITING_APPROVAL.value:
+            return await self._execute_approved(record, machine, approval_id=approval_id)
 
         asset = find_asset(record.asset_id)
         assert asset is not None
@@ -289,17 +294,38 @@ class TaskService:
         await self._transition(record, machine, TaskState.VALIDATING, actor=actor)
         await self._transition(record, machine, TaskState.WAITING_APPROVAL, actor=actor)
 
-        # 4. Approval + single-use grant (deterministic approval for the loop test)
-        approval_id = new_approval_id()
-        issuer = GrantIssuer()
-        intent = {"task_id": task_id, "asset_id": record.asset_id, "route_version": "1"}
-        issuer.record_approval(
-            approval_id, status="APPROVED", intent_digest=GrantIssuer.digest(intent)
+        # 4. Stop at the approval boundary. No grant is fabricated by the executor.
+        await self._append_event(record, "approval_required", "system", {"task_id": task_id})
+        await self.session.commit()
+        return ExecuteResult(
+            task_id,
+            record.state,
+            record.version,
+            tuple(evidence_ids),
+            Verification(False, ("approval_required",)),
         )
-        grant = issuer.issue(new_grant_id(), approval_id=approval_id, mission_id=task_id)
-        issuer.claim(
-            grant.grant_id, current_intent_digest=GrantIssuer.digest(intent), mission_id=task_id
-        )
+
+    async def _execute_approved(
+        self,
+        record: TaskRecord,
+        machine: TaskStateMachine,
+        *,
+        approval_id: str | None,
+    ) -> ExecuteResult:
+        if approval_id is None:
+            raise ServiceError("APPROVAL_REQUIRED", "an approved approval_id is required", 409)
+        intent = {
+            "task_id": record.task_id,
+            "asset_id": record.asset_id,
+            "goal": record.goal,
+            "route_version": 1,
+        }
+        try:
+            grant = await ApprovalService(self.session).issue_and_claim(
+                approval_id, task_id=record.task_id, current_intent=intent
+            )
+        except GrantError as exc:
+            raise ServiceError(exc.code, exc.message, 409) from exc
         await self._append_event(
             record,
             "grant_claimed",
@@ -308,19 +334,20 @@ class TaskService:
         )
         await self._transition(record, machine, TaskState.EXECUTING, actor="system")
 
-        # 5. "Execute" = return home in the simulator; verification reads real state
-        home = sim.return_home(task_id)
+        sim = Simulator()
+        sim.reset()
+        sim.takeoff(record.task_id)
+        home = sim.return_home(record.task_id)
         await self._transition(record, machine, TaskState.VERIFYING, actor="system")
-
         reasons: list[str] = []
         if not home.accepted:
             reasons.append(home.reason or "return_home_rejected")
         if sim.state.status != "IDLE":
             reasons.append("drone_not_idle")
+        evidence_ids = tuple(row.evidence_id for row in record.evidence)
         if not evidence_ids:
             reasons.append("no_evidence")
         verification = Verification(not reasons, tuple(reasons))
-
         if verification.verified:
             await self._transition(record, machine, TaskState.SUCCEEDED, actor="system")
         else:
@@ -333,5 +360,5 @@ class TaskService:
             )
         await self.session.commit()
         return ExecuteResult(
-            task_id, record.state, record.version, tuple(evidence_ids), verification
+            record.task_id, record.state, record.version, evidence_ids, verification
         )

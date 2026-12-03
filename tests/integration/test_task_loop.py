@@ -66,21 +66,45 @@ def _create_payload() -> dict[str, str]:
 
 
 @pytest.mark.asyncio
-async def test_normal_task_reaches_succeeded_with_evidence(client: AsyncClient) -> None:
-    created = await client.post("/api/tasks", json=_create_payload())
+async def test_normal_task_reaches_succeeded_with_evidence(
+    client: AsyncClient, oidc_enabled: None
+) -> None:
+    from tests.auth_helpers import auth_headers
+
+    inspector = auth_headers("inspector", "inspector-1")
+    reviewer = auth_headers("reviewer", "reviewer-1")
+    created = await client.post("/api/tasks", json=_create_payload(), headers=inspector)
     assert created.status_code == 201, created.text
     task = created.json()
     task_id = task["task_id"]
     assert task["state"] == "INTAKE"
+    assert task["requester_id"] == "inspector-1"
 
-    executed = await client.post(f"/api/tasks/{task_id}/execute")
+    # First execution must stop at the approval boundary, never auto-approve.
+    first = await client.post(f"/api/tasks/{task_id}/execute", headers=inspector)
+    assert first.status_code == 200, first.text
+    assert first.json()["state"] == "WAITING_APPROVAL"
+    assert first.json()["verification"]["verified"] is False
+
+    requested = await client.post(
+        f"/api/tasks/{task_id}/approval-requests", json={"route_version": 1}, headers=inspector
+    )
+    approval_id = requested.json()["approval_id"]
+    decided = await client.post(
+        f"/api/approvals/{approval_id}/decision", json={"decision": "APPROVE"}, headers=reviewer
+    )
+    assert decided.status_code == 200, decided.text
+
+    executed = await client.post(
+        f"/api/tasks/{task_id}/execute", params={"approval_id": approval_id}, headers=inspector
+    )
     assert executed.status_code == 200, executed.text
     body = executed.json()
     assert body["state"] == "SUCCEEDED"
     assert body["verification"]["verified"] is True
     assert len(body["evidence_ids"]) >= 1
 
-    fetched = await client.get(f"/api/tasks/{task_id}")
+    fetched = await client.get(f"/api/tasks/{task_id}", headers=inspector)
     assert fetched.json()["state"] == "SUCCEEDED"
     assert fetched.json()["version"] == body["version"]
 

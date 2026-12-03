@@ -19,5 +19,17 @@ services:
       start_period: 5s
     restart: unless-stopped
 
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.5
+    profiles: ["auth"]
+    command: ["start-dev", "--http-port", "8080", "--health-enabled=true"]
+    environment:
+      KEYCLOAK_ADMIN: admin
+      KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?set KEYCLOAK_ADMIN_PASSWORD for the local auth profile}
+      KC_HOSTNAME: localhost
+    ports:
+      - "8080:8080"
+    restart: unless-stopped
+
 volumes:
   skyops-postgres-data:

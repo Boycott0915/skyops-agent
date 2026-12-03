@@ -23,6 +23,7 @@ import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from enum import StrEnum
+from typing import Any
 
 
 class GrantStatus(StrEnum):
@@ -64,7 +65,7 @@ class GrantIssuer:
 
     # ----------------------------------------------------------- helpers
     @staticmethod
-    def digest(intent: dict[str, str]) -> str:
+    def digest(intent: dict[str, Any]) -> str:
         """Stable, order-independent digest of the approved intent."""
         payload = json.dumps(intent, sort_keys=True, separators=(",", ":"))
         return hashlib.sha256(payload.encode()).hexdigest()

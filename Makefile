@@ -1,7 +1,7 @@
 UV := $(shell command -v uv 2>/dev/null || echo .tools/python/bin/uv)
 UV_INDEX_URL ?= https://pypi.org/simple
 
-.PHONY: install lock lint format test test-all check run docker-up docker-down docker-ps db-check ready revision migrate
+.PHONY: install lock lint format test test-all check run docker-up auth-up docker-down docker-ps db-check ready revision migrate
 
 install:
 	$(UV) venv --allow-existing .venv
@@ -33,6 +33,9 @@ run:
 
 docker-up:
 	docker compose up -d --wait
+
+auth-up:
+	docker compose --profile auth up -d --wait
 
 docker-down:
 	docker compose down

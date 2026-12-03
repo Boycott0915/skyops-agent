@@ -8,6 +8,19 @@ once the upstream default is settled.
 
 import warnings
 
+import pytest
+
+from skyops.core.config import get_settings
+from tests.auth_helpers import configure_oidc
+
+
+@pytest.fixture
+def oidc_enabled(monkeypatch):  # type: ignore[no-untyped-def]
+    configure_oidc(monkeypatch)
+    yield
+    get_settings.cache_clear()
+
+
 warnings.filterwarnings(
     "ignore",
     message="The default value of `allowed_objects` will change.*",

@@ -42,7 +42,7 @@ async def test_ready_probe_and_migration_version_with_real_database() -> None:
             assert response.json() == {"status": "ready", "database": "ok"}
 
             version = await connection.scalar(text("SELECT version_num FROM alembic_version"))
-            assert version == "20261203_0002"
+            assert version == "20261203_0003"
     finally:
         app.dependency_overrides.clear()
         await engine.dispose()

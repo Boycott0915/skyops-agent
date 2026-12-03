@@ -26,8 +26,8 @@
 
 ## 当前状态
 
-- **Step 0—Step 6 已完成；下一步为 Step 7，尚未开始。**
-- 当前已完成 MCP Streamable HTTP 工具体系与真实协议测试。
+- **Step 0—Step 7 已完成；Step 8 正在执行。**
+- 后续继续完成观测、系统评测、GraphRAG、航线和定稿，每步独立验收。
 - Step 0 证据：`docs/research/code-inventory.md`；Step 1 证据：`SPEC.md`、`docs/architecture/`、`docs/adr/README.md`、`docs/research/reuse-matrix.md`、`docs/research/step1-review.md`。
 - Step 2 证据：`docs/research/step2-verification.md`；Step 3 证据：`docs/research/step3-verification.md`。
 
@@ -103,7 +103,8 @@
 
 ### Step 7：权限、审批与可靠副作用
 
-- [ ] 接入 OIDC/OAuth2 或明确的本地 OIDC 提供者，实施 RBAC/Scope。
+- [x] **状态：已完成（2026-12-03）**
+- 接入 OIDC/OAuth2 或明确的本地 OIDC 提供者，实施 RBAC/Scope。
 - 实现最小权限、一次性 Approval Grant、关键参数哈希绑定与审批失效。
 - 实现幂等键、事务性事实记录、必要的 Outbox/回执对账。
 - 防止重复建单、重复下发、跨用户/机场/无人机串任务。
@@ -166,3 +167,4 @@
 | Step 4 | 已完成 | 2026-12-03 | `docs/research/step4-verification.md`；51 个测试在真实 PostgreSQL 上通过 | 闭环 API、幂等、故障不假成功、架构守卫 |
 | Step 5 | 已完成 | 2026-12-03 | `docs/research/step5-verification.md`；57 个测试在真实 PostgreSQL 上通过 | interrupt 恢复、副作用不重复、跨实例恢复 |
 | Step 6 | 已完成 | 2026-12-03 | `docs/research/step6-verification.md`；71 个测试通过，14 个真实 MCP 协议测试 | 11 个工具、严格 Schema、幂等/仿真/航线契约 |
+| Step 7 | 已完成 | 2026-12-03 | `docs/research/step7-verification.md`；95 个测试通过 | OIDC/RBAC、Grant 单次消费、Outbox 租约/Fence |

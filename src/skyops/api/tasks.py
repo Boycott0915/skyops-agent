@@ -4,13 +4,16 @@ from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from skyops.api.deps import get_current_principal
 from skyops.core.errors import AppError, ErrorCode
 from skyops.db.session import get_db_session
+from skyops.security.rbac import Principal
 from skyops.services.task_service import ServiceError, TaskService
 
 router = APIRouter(prefix="/api/tasks", tags=["tasks"])
 
 SessionDep = Annotated[AsyncSession, Depends(get_db_session)]
+PrincipalDep = Annotated[Principal, Depends(get_current_principal)]
 
 
 class CreateTaskRequest(BaseModel):
@@ -54,12 +57,23 @@ def _raise(err: ServiceError) -> AppError:
         "CONFLICT": ErrorCode.CONFLICT,
         "VALIDATION_ERROR": ErrorCode.VALIDATION_ERROR,
         "OUTCOME_UNKNOWN": ErrorCode.OUTCOME_UNKNOWN,
+        "APPROVAL_REQUIRED": ErrorCode.CONFLICT,
+        "GRANT_ALREADY_USED": ErrorCode.CONFLICT,
+        "GRANT_EXPIRED": ErrorCode.CONFLICT,
+        "INTENT_CHANGED": ErrorCode.CONFLICT,
+        "TASK_MISMATCH": ErrorCode.CONFLICT,
     }
-    return AppError(code_map.get(err.code, ErrorCode.INTERNAL_ERROR), err.message, err.status_code)
+    fallback = ErrorCode.CONFLICT if 400 <= err.status_code < 500 else ErrorCode.INTERNAL_ERROR
+    return AppError(code_map.get(err.code, fallback), err.message, err.status_code)
 
 
 @router.post("", status_code=201)
-async def create_task(payload: CreateTaskRequest, session: SessionDep) -> TaskResponse:
+async def create_task(
+    payload: CreateTaskRequest, session: SessionDep, principal: PrincipalDep
+) -> TaskResponse:
+    principal.require_scope("task:create")
+    if principal.authenticated:
+        payload = payload.model_copy(update={"requester_id": principal.subject})
     service = TaskService(session)
     try:
         record, created = await service.create_task(payload.model_dump())
@@ -75,19 +89,26 @@ async def create_task(payload: CreateTaskRequest, session: SessionDep) -> TaskRe
 
 
 @router.get("/{task_id}")
-async def get_task(task_id: str, session: SessionDep) -> TaskResponse:
+async def get_task(task_id: str, session: SessionDep, principal: PrincipalDep) -> TaskResponse:
+    principal.require_scope("task:read")
     service = TaskService(session)
     try:
         record = await service.get_task(task_id)
+        principal.require_task_access(record.requester_id)
     except ServiceError as err:
         raise _raise(err) from err
     return _to_response(record)
 
 
 @router.get("/{task_id}/events")
-async def list_events(task_id: str, session: SessionDep) -> list[EventResponse]:
+async def list_events(
+    task_id: str, session: SessionDep, principal: PrincipalDep
+) -> list[EventResponse]:
+    principal.require_scope("task:read")
     service = TaskService(session)
     try:
+        record = await service.get_task(task_id)
+        principal.require_task_access(record.requester_id)
         rows = await service.list_events(task_id)
     except ServiceError as err:
         raise _raise(err) from err
@@ -104,9 +125,12 @@ async def list_events(task_id: str, session: SessionDep) -> list[EventResponse]:
 
 
 @router.post("/{task_id}/cancel")
-async def cancel_task(task_id: str, session: SessionDep) -> TaskResponse:
+async def cancel_task(task_id: str, session: SessionDep, principal: PrincipalDep) -> TaskResponse:
+    principal.require_scope("task:cancel")
     service = TaskService(session)
     try:
+        current = await service.get_task(task_id)
+        principal.require_task_access(current.requester_id)
         record = await service.cancel(task_id)
     except ServiceError as err:
         raise _raise(err) from err
@@ -117,14 +141,19 @@ async def cancel_task(task_id: str, session: SessionDep) -> TaskResponse:
 async def execute_task(
     task_id: str,
     session: SessionDep,
+    principal: PrincipalDep,
     fault: str | None = Query(
         default=None,
         pattern="^(drop_next_command|duplicate_receipt|delay_receipt_ticks|reject_next_command)$",
     ),
+    approval_id: str | None = Query(default=None),
 ) -> dict[str, Any]:
+    principal.require_scope("task:execute")
     service = TaskService(session)
     try:
-        result = await service.execute(task_id, fault=fault)
+        current = await service.get_task(task_id)
+        principal.require_task_access(current.requester_id)
+        result = await service.execute(task_id, fault=fault, approval_id=approval_id)
     except ServiceError as err:
         raise _raise(err) from err
     return result.to_dict()

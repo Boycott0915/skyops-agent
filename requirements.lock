@@ -35,7 +35,9 @@ charset-normalizer==3.5.3
 click==8.5.1
     # via uvicorn
 cryptography==51.0.0
-    # via pyjwt
+    # via
+    #   skyops-agent (pyproject.toml)
+    #   pyjwt
 distro==1.9.0
     # via langsmith
 docker==7.2.0
@@ -163,7 +165,9 @@ pydantic-settings==2.16.3
 pygments==2.21.0
     # via pytest
 pyjwt==2.15.1
-    # via mcp
+    # via
+    #   skyops-agent (pyproject.toml)
+    #   mcp
 pytest==9.2.0
     # via
     #   skyops-agent (pyproject.toml)

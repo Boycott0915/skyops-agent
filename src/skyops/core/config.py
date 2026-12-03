@@ -15,6 +15,11 @@ class Settings(BaseSettings):
     database_url: str = "postgresql+asyncpg://skyops:skyops@localhost:5432/skyops"
     llm_enabled: bool = False
     real_device_write_enabled: bool = False
+    oidc_required: bool = False
+    oidc_issuer: str = "http://localhost:8080/realms/skyops"
+    oidc_audience: str = "skyops-api"
+    oidc_jwks_url: str | None = None
+    oidc_public_key_pem: str | None = None
 
     @property
     def is_production(self) -> bool:

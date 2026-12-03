@@ -1,5 +1,7 @@
 from fastapi import FastAPI
 
+from skyops.api.approvals import router as approvals_router
+from skyops.api.auth import router as auth_router
 from skyops.api.errors import register_exception_handlers
 from skyops.api.health import router as health_router
 from skyops.api.tasks import router as tasks_router
@@ -15,6 +17,8 @@ def create_app() -> FastAPI:
     register_request_context(app)
     register_exception_handlers(app)
     app.include_router(health_router, prefix="/health", tags=["health"])
+    app.include_router(auth_router)
+    app.include_router(approvals_router)
     app.include_router(tasks_router)
     return app
 
