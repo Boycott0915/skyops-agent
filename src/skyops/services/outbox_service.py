@@ -1,4 +1,7 @@
-"""Reliable Outbox with leases, fences and conditional acknowledgement."""
+"""可靠 Outbox：用租约和 fence 协调多个 Worker 的领取与确认。
+
+“领取成功”只说明取得一段时间内的处理权，不等于外部投递成功。
+"""
 
 from __future__ import annotations
 
@@ -64,6 +67,10 @@ class OutboxService:
             await self.session.scalars(
                 select(OutboxMessage)
                 .where(
+                    # 两类消息可以领取：
+                    # 1. 已到重试时间的 PENDING/RETRY；
+                    # 2. 原 Worker 消失、租约已到期的 DELIVERING。
+                    # 第二类不能漏掉，否则进程崩溃后消息会永久卡住。
                     or_(
                         and_(
                             OutboxMessage.status.in_(["PENDING", "RETRY"]),
@@ -78,6 +85,8 @@ class OutboxService:
                 )
                 .order_by(OutboxMessage.created_at)
                 .limit(limit)
+                # 行锁阻止两个 Worker 同时领取同一行；SKIP LOCKED 让
+                # 其他 Worker 跳过已被锁定的消息，而不是排队等待。
                 .with_for_update(skip_locked=True)
             )
         )
@@ -85,6 +94,8 @@ class OutboxService:
             row.status = "DELIVERING"
             row.lease_owner = owner
             row.lease_until = now + timedelta(seconds=lease_seconds)
+            # fence 是“第几次领取”的代次。旧 Worker 再醒来时，
+            # 它持有的旧 fence 将无法通过 ACK 校验。
             row.fence += 1
             row.attempts += 1
         await self.session.commit()
@@ -95,10 +106,12 @@ class OutboxService:
         if row is None:
             raise OutboxError("OUTBOX_NOT_FOUND", "message not found")
         if row.status == "DELIVERED":
-            return False  # duplicate ACK is a no-op, not another delivery
+            # 重复 ACK 返回 False，不再次投递，也不当成新成功。
+            return False
         if row.status != "DELIVERING":
             raise OutboxError("OUTBOX_NOT_CLAIMED", f"message status is {row.status}")
         if row.lease_owner != owner or row.fence != fence:
+            # owner 和 fence 必须同时匹配，防止旧 Worker 覆盖新接管者。
             raise OutboxError("OUTBOX_STALE_FENCE", "owner/fence does not match current lease")
         if row.lease_until is None or row.lease_until <= _now():
             raise OutboxError("OUTBOX_LEASE_EXPIRED", "lease expired; another worker may reclaim")

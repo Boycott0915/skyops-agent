@@ -1,4 +1,4 @@
-"""Real MCP v1 Client for the decorator-based quickstart Server."""
+"""真实 MCP v1 Client：演示一次完整的协议调用和资源关闭。"""
 
 import asyncio
 from typing import Any
@@ -9,15 +9,19 @@ from pydantic import AnyUrl
 
 
 async def run(url: str = "http://127.0.0.1:8010/mcp") -> dict[str, Any]:
+    # 两层 async with 分别管理网络传输和 MCP 会话；退出时会自动关闭。
     async with streamable_http_client(url) as (read, write, _):
         async with ClientSession(read, write) as session:
+            # initialize 完成协议握手，之后才能安全地发现和调用能力。
             await session.initialize()
             tools = await session.list_tools()
             resources = await session.list_resource_templates()
             prompts = await session.list_prompts()
+            # 这里走真实 HTTP，不是直接调用本进程里的 add 函数。
             result = await session.call_tool("add", {"a": 2, "b": 3})
             resource = await session.read_resource(AnyUrl("skyops://guide/tools"))
             prompt = await session.get_prompt("review_tool", {"tool_name": "add"})
+            # Resource 可能返回文本或二进制；本例只允许文本，避免误读 blob。
             resource_content = resource.contents[0]
             assert isinstance(resource_content, types.TextResourceContents)
             return {

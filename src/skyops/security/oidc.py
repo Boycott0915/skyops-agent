@@ -12,10 +12,10 @@ from skyops.security.rbac import Principal
 
 
 class OIDCVerifier:
-    """Verify RS256 JWTs using a configured public key or remote JWKS.
+    """使用本地公钥或远程 JWKS 校验 RS256 JWT。
 
-    Production deployments should set ``OIDC_JWKS_URL`` to the Keycloak realm's
-    JWKS endpoint. ``OIDC_PUBLIC_KEY_PEM`` exists for deterministic local tests.
+    生产环境配置 Keycloak 的 JWKS 地址；测试可以注入临时公钥，
+    这样不需要真实账号系统，也能验证签名、issuer、audience 和有效期。
     """
 
     def __init__(self, settings: Settings | None = None) -> None:
@@ -27,6 +27,7 @@ class OIDCVerifier:
         if not self.settings.oidc_jwks_url:
             raise AppError(ErrorCode.UNAUTHORIZED, "身份服务未配置。", 401)
         try:
+            # 根据 Token 的 kid 从 JWKS 选择公钥；网络或解析失败不能放行。
             return PyJWKClient(self.settings.oidc_jwks_url).get_signing_key_from_jwt(token).key
         except Exception as exc:  # JWKS/network/parser failures must not bypass auth
             raise AppError(ErrorCode.UNAUTHORIZED, "身份验证失败。", 401) from exc
@@ -37,6 +38,8 @@ class OIDCVerifier:
                 token,
                 self._signing_key(token),
                 algorithms=["RS256"],
+                # 不只验签：audience 防止“别的系统签的 Token”被本服务接受，
+                # issuer 限定可信身份提供方，sub/exp/iat 是必需声明。
                 audience=self.settings.oidc_audience,
                 issuer=self.settings.oidc_issuer,
                 options={"require": ["sub", "exp", "iat"]},

@@ -1,17 +1,12 @@
-"""LangGraph runtime: explicit state graph with persistence and HITL.
+"""LangGraph 教学图：持久化状态、人工中断和跨实例恢复。
 
-Why a graph instead of the synchronous service loop from Step 4?
-----------------------------------------------------------------
-* Each node is an idempotent step with a declared input/output contract.
-* The checkpointer persists after every superstep, so a worker can die between
-  nodes and resume without re-running completed work.
-* ``interrupt()`` in ``approval_gate`` suspends execution and waits for a human;
-  resuming with ``Command(resume=...)`` re-enters only that node.
+核心不是无人机业务，而是三个语义：
+1. 每个节点只返回需要合并进 GraphState 的局部结果；
+2. Checkpointer 在节点边界保存状态，新的图实例可凭 thread_id 继续；
+3. interrupt() 在审批点暂停，Command(resume=...) 从该节点开头重入。
 
-Side-effect rule: nodes that mutate the simulator append to ``side_effects`` in
-state. On resume LangGraph re-executes the interrupted node, so any node must
-be written so that re-running it with the same input is harmless; the tests
-assert that ``execute`` runs exactly once across a pause/resume cycle.
+恢复时节点可能被重入，所以副作用必须幂等。这里用 side_effects 列表
+帮助测试核对 execute 是否重复执行；它不是业务数据库的替代品。
 """
 
 from __future__ import annotations
@@ -56,6 +51,8 @@ class GraphInput(TypedDict):
 
 
 def _append(left: list[str] | None, right: list[str] | None) -> list[str]:
+    # Reducer：节点只返回“本次新增项”，LangGraph 将它追加到已有列表，
+    # 避免恢复时把历史 side_effects 整份覆盖。
     return [*(left or []), *(right or [])]
 
 
@@ -65,6 +62,7 @@ class GraphState(TypedDict, total=False):
     fault: str | None
     phase: Phase
     evidence_ids: Annotated[list[str], _append]
+    # 用 Reducer 追加，而不是由某个节点覆盖全部副作用历史。
     side_effects: Annotated[list[str], _append]
     approval_id: str | None
     grant_id: str | None
@@ -74,6 +72,8 @@ class GraphState(TypedDict, total=False):
 
 
 def _simulator_for(state: GraphState) -> Simulator:
+    # 每次按输入重建纯内存仿真器；没有任何真实设备 I/O。
+    # Checkpointer 保存 GraphState，不保存真实无人机状态。
     sim = Simulator()
     sim.reset()
     if state.get("fault"):
@@ -122,7 +122,9 @@ async def validate(state: GraphState) -> dict[str, Any]:
 
 
 async def approval_gate(state: GraphState) -> dict[str, Any]:
-    """Interrupt for a human decision, then mint and consume a single-use grant."""
+    """先暂停等待人工决定，再按结果继续；这是教学图自己的审批入口。"""
+    # interrupt 会抛出 LangGraph 专用控制信号并保存 checkpoint。
+    # 恢复时 interrupt() 的返回值就是 Command(resume=...) 中的内容。
     decision: ApprovalDecision = interrupt(
         {"phase": "WAITING_APPROVAL", "task_id": state["task_id"]}
     )
@@ -131,6 +133,8 @@ async def approval_gate(state: GraphState) -> dict[str, Any]:
 
     approval_id = new_approval_id()
     intent = {"task_id": state["task_id"], "asset_id": state["asset_id"], "route_version": "1"}
+    # 注意：这个 issuer 只存在于当前 Python 进程，用于演示图恢复，
+    # 与 HTTP ApprovalService 的 PostgreSQL Grant 不是同一份状态。
     issuer = GrantIssuer()
     issuer.record_approval(approval_id, status="APPROVED", intent_digest=GrantIssuer.digest(intent))
     grant = issuer.issue(new_grant_id(), approval_id=approval_id, mission_id=state["task_id"])
@@ -161,6 +165,7 @@ async def execute(state: GraphState) -> dict[str, Any]:
 
 
 async def verify(state: GraphState) -> dict[str, Any]:
+    # 最终状态由确定性代码核验，不能因为节点名叫 execute 就认定成功。
     reasons = list(state.get("reasons", []))
     if state.get("drone_final_status") != "IDLE":
         reasons.append("drone_not_idle")
@@ -200,6 +205,8 @@ def build_graph(checkpointer: BaseCheckpointSaver[Any]) -> CompiledStateGraph[An
     g.add_conditional_edges("approval_gate", _after_approval, {"manual": END, "execute": "execute"})
     g.add_edge("execute", "verify")
     g.add_edge("verify", END)
+    # 编译时注入持久化 Checkpointer；调用时还必须提供相同的 thread_id，
+    # 新图实例才能找到原来的审批中断点。
     return g.compile(checkpointer=checkpointer)
 
 

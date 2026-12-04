@@ -1,4 +1,8 @@
-"""Typed MCP server/client configuration with no secrets in JSON files."""
+"""MCP 配置模型与加载器。
+
+配置 JSON 只保存地址、开关和限制；Token、私钥等秘密只从环境变量读取。
+所有模型 extra=forbid，写错配置项会立即报错，避免静默使用错误服务。
+"""
 
 from __future__ import annotations
 
@@ -56,6 +60,7 @@ class MCPConfig(MCPModel):
     client: MCPClientConfig = Field(default_factory=MCPClientConfig)
     auth: MCPAuthConfig = Field(default_factory=MCPAuthConfig)
     observability: MCPObservabilityConfig = Field(default_factory=MCPObservabilityConfig)
+    # enabled_tools=None 表示全部已声明工具；数组则是显式白名单。
     enabled_tools: list[str] | None = None
 
     @model_validator(mode="after")
@@ -76,8 +81,8 @@ def load_mcp_config(path: str | None = None) -> MCPConfig:
     selected_path = path or os.environ.get("SKYOPS_MCP_CONFIG") or str(default_config_path())
     config_path = Path(selected_path)
     payload = json.loads(config_path.read_text(encoding="utf-8"))
-    # Secrets are never loaded from JSON. OIDC_PUBLIC_KEY_PEM remains a local-test
-    # environment variable and SKYOPS_MCP_TOKEN is read only by the client.
+    # JSON 不加载秘密。OIDC_PUBLIC_KEY_PEM 仅用于本地测试，
+    # SKYOPS_MCP_TOKEN 由 Client 在运行时读取，不写入仓库。
     if "SKYOPS_MCP_AUTH_ENABLED" in os.environ:
         payload.setdefault("auth", {})["enabled"] = os.environ[
             "SKYOPS_MCP_AUTH_ENABLED"

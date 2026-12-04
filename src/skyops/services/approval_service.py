@@ -1,4 +1,8 @@
-"""PostgreSQL-backed approvals and single-use grants."""
+"""PostgreSQL 审批与一次性执行授权。
+
+这里区分三件事：提交申请（PENDING）、审批决定（APPROVED/REJECTED）、
+消费执行机会（CLAIMED）。审批通过不等于任务已经执行成功。
+"""
 
 from __future__ import annotations
 
@@ -31,6 +35,8 @@ class ApprovalService:
             raise GrantError("TASK_NOT_FOUND", "task not found")
         if task.requester_id != requester.subject:
             raise GrantError("TASK_OWNERSHIP_MISMATCH", "only the requester can request approval")
+        # intent_digest 绑定任务、设备、目标和路线版本；审批后改参，
+        # 再计算出的摘要就不同，旧批准不能继续执行。
         digest = GrantIssuer.digest(intent)
         approval = Approval(
             approval_id=new_approval_id(),
@@ -46,6 +52,7 @@ class ApprovalService:
 
     async def decide(self, approval_id: str, reviewer: Principal, approve: bool) -> Approval:
         reviewer.require_scope("approval:write")
+        # 决策时锁住审批行，防止两个审批人同时把 PENDING 改成不同结果。
         approval = await self.session.scalar(
             select(Approval).where(Approval.approval_id == approval_id).with_for_update()
         )
@@ -58,6 +65,7 @@ class ApprovalService:
             await self.session.commit()
             raise GrantError("APPROVAL_EXPIRED", "approval request expired")
         if approval.requester_id == reviewer.subject:
+            # 即使拥有 approval:write，也不能审批自己发起的任务。
             raise GrantError("SELF_APPROVAL_FORBIDDEN", "requester and reviewer must differ")
         approval.reviewer_id = reviewer.subject
         approval.status = "APPROVED" if approve else "REJECTED"
@@ -74,12 +82,13 @@ class ApprovalService:
         ttl_seconds: int = 60,
         commit: bool = True,
     ) -> ExecutionGrant:
-        """Issue (once) and consume a grant.
+        """签发并消费一次性 Grant。
 
-        With ``commit=False`` the caller owns the surrounding transaction and
-        can commit the grant together with task state and events. The standalone
-        claim API keeps the default self-contained commit.
+        commit=False 时由外层 Service 持有事务，使 Grant、任务状态和事件
+        一起提交；独立 /claim 接口默认自行提交。这里的 CLAIMED 只表示
+        执行机会已消费，不代表外部动作已经成功。
         """
+        # 再锁一次审批及关联 Grant：并发请求不能凭同一份批准各领一次。
         approval = await self.session.scalar(
             select(Approval).where(Approval.approval_id == approval_id).with_for_update()
         )
@@ -114,10 +123,11 @@ class ApprovalService:
             self.session.add(grant)
             await self.session.flush()
         if grant.status != "ISSUED":
+            # 第二次领取会在这里被拒绝，而不是重复执行外部动作。
             raise GrantError("GRANT_ALREADY_USED", f"grant status is {grant.status}")
         if grant.expires_at <= now:
             raise GrantError("GRANT_EXPIRED", "grant expired")
-        # State transition is conditional on the current status even though the row is locked.
+        # 行锁已挡住并发；状态检查再挡住重放。
         grant.status = "CLAIMED"
         grant.claimed_at = now
         if commit:

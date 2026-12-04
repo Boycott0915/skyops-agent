@@ -1,14 +1,13 @@
-"""MCP tool layer: real Streamable HTTP via the official SDK.
+"""基于官方 MCP SDK 的 Streamable HTTP 工具层。
 
-Design rules
-------------
-* A strict ``Tool`` subclass validates raw arguments before FastMCP's own
-  function-signature model can silently drop unknown keys.
-* Schemas are generated from one Pydantic model per tool with
-  ``additionalProperties: false``; business failures use a stable envelope.
-* Servers are stateless and return JSON responses. This is still Streamable
-  HTTP, and avoids leaving a background SSE writer alive after each test call.
-* Write tools require a grant and an idempotency key; checks fail closed.
+学习主线：
+1. 每个工具用 Pydantic 模型生成严格 JSON Schema；
+2. StrictTool 在 FastMCP 函数签名模型可能丢弃额外字段之前，
+   先校验客户端传来的原始 arguments，再检查工具级 Scope；
+3. 业务函数返回统一信封，协议错误与业务错误分开；
+4. JSON + 无状态仍属于 Streamable HTTP，便于独立部署和干净关闭。
+
+写工具还必须通过 Grant/幂等检查，不能仅凭模型给出的参数直接执行。
 """
 
 from __future__ import annotations
@@ -49,6 +48,8 @@ _receipts: dict[str, list[dict[str, Any]]] = {}
 
 
 class _StrictModel(BaseModel):
+    # extra=forbid 同时作用于 Python 校验和生成的 JSON Schema：
+    # 客户端多传字段时必须失败，不能静默忽略。
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
 
@@ -121,7 +122,7 @@ class KnowledgeQueryIn(_StrictModel):
 
 
 class StrictTool(Tool):
-    """Validate raw arguments and enforce the registered tool scope."""
+    """先校验原始参数和工具 Scope，再把调用交给 FastMCP。"""
 
     models: ClassVar[dict[str, type[BaseModel]]] = {}
     required_scope: str | None = None
@@ -133,9 +134,13 @@ class StrictTool(Tool):
         context: Any = None,
         convert_result: bool = False,
     ) -> Any:
+        # 必须在 super().run() 之前做：FastMCP 的函数签名模型可能
+        # 先丢弃 extra 字段，之后就无法发现客户端多传了参数。
         self.models[self.name].model_validate(arguments)
         if self.auth_required and self.required_scope:
             request = context.request_context.request if context is not None else None
+            # 官方鉴权中间件把 AccessToken.scopes 放在 request.scope['auth']。
+            # 这里检查“能否调用这个工具”，与“这次写入是否获批”分开。
             credentials = request.scope.get("auth") if request is not None else None
             scopes = set(getattr(credentials, "scopes", []))
             if "*" not in scopes and self.required_scope not in scopes:
@@ -155,7 +160,7 @@ def _envelope(
         "schema_version": TOOL_RESULT_SCHEMA,
         "tool": tool,
         "tool_version": SERVER_VERSION,
-        "run_id": None,  # Step 8 injects the execution run through context/metadata.
+        "run_id": None,  # 独立 MCP 调用没有关联业务 Run 时保持为空。
         "data": data,
         "error": error,
         "audit": {
@@ -186,11 +191,15 @@ def _register(
     required_scope: str,
     auth_required: bool,
 ) -> None:
+    # 先用官方 Tool 提取函数信息，再用我们的输入 Model 覆盖参数 Schema，
+    # 使工具发现阶段就能看到 additionalProperties=false。
     base = Tool.from_function(fn, name=name, description=description)
     base.parameters = model.model_json_schema()
     strict = StrictTool(**base.__dict__, required_scope=required_scope, auth_required=auth_required)
     StrictTool.models[name] = model
-    server._tool_manager._tools[name] = strict  # noqa: SLF001 - SDK lacks a Tool-object API
+    # SDK v1.30 没有“注册既有 Tool 对象”的公开 API，只能在这里做
+    # 私有适配。升级 SDK 时必须用协议测试防止这个入口失效。
+    server._tool_manager._tools[name] = strict  # noqa: SLF001
 
 
 def build_mcp_server(name: str | None = None, config: MCPConfig | None = None) -> FastMCP:
@@ -207,6 +216,8 @@ def build_mcp_server(name: str | None = None, config: MCPConfig | None = None) -
             }
         )
         token_verifier = OIDCTokenVerifier(OIDCVerifier(oidc_settings))
+        # 我们的 audience 是 skyops-api（不是 URL），由 OIDCVerifier 校验；
+        # 因此这里显式关闭 URL resource 比对，不能靠它替代 aud 校验。
         auth_settings = AuthSettings(
             issuer_url=cfg.auth.issuer,
             resource_server_url=cfg.auth.resource_url,
@@ -541,6 +552,8 @@ def build_mcp_server(name: str | None = None, config: MCPConfig | None = None) -
         ),
     )
     for fn, tool_name, description, model, scope in registrations:
+        # enabled_tools=None 注册全部声明工具；配置成数组时，未列出的
+        # 工具在注册阶段就消失，客户端无法通过名称绕过白名单。
         if cfg.enabled_tools is not None and tool_name not in cfg.enabled_tools:
             continue
         _register(

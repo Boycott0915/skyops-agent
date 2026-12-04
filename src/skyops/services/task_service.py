@@ -239,9 +239,9 @@ class TaskService:
             try:
                 return await self._execute_approved(record, machine, approval_id=approval_id)
             except Exception:
-                # The approved grant, task state and events share one transaction.
-                # Direct callers and the FastAPI request lifecycle both roll back
-                # cleanly instead of consuming a grant without executing the task.
+                # Grant、任务状态和事件共享同一事务。无论是 FastAPI 请求
+                # 还是测试直接调用，后续失败都要整体回滚，不能把 Grant
+                # 留在“已消费但任务未执行”的状态。
                 await self.session.rollback()
                 raise
 
@@ -344,6 +344,8 @@ class TaskService:
             "route_version": 1,
         }
         try:
+            # commit=False 表示 ApprovalService 只 flush，最终由本方法
+            # 把 Grant、任务状态和事件一起提交。
             grant = await ApprovalService(self.session).issue_and_claim(
                 approval_id, task_id=record.task_id, current_intent=intent, commit=False
             )
@@ -381,7 +383,7 @@ class TaskService:
                 actor="system",
                 note=";".join(reasons),
             )
-        # Commit the claimed grant, task state and all events atomically.
+        # 到这里才统一提交；前面的任何异常都会回滚整组变化。
         await self.session.commit()
         return ExecuteResult(
             record.task_id, record.state, record.version, evidence_ids, verification
