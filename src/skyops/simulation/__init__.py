@@ -1,6 +1,5 @@
-"""Simulated drone inspection environment.
+"""无人机巡检仿真环境。
 
-The simulator is intentionally deterministic and in-memory. It exists so that
-recovery, approval and idempotency behaviour can be tested without real hardware.
-It is never a substitute for real flight validation.
+仿真器刻意保持确定性和纯内存实现，用于在没有真实硬件的情况下测试
+恢复、审批和幂等行为。它永远不能替代真实飞行验证。
 """

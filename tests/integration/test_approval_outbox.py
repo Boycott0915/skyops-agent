@@ -198,8 +198,8 @@ async def test_expired_delivering_lease_is_claimed_by_new_owner(session) -> None
     assert len(first) == 1
     old_fence = first[0].fence
 
-    # Simulate worker A disappearing without calling fail(). The lease expires,
-    # so worker B must be able to recover the same DELIVERING row.
+    # 模拟 Worker A 没有调用 fail() 就消失。租约到期后，Worker B
+    # 必须能接管同一条 DELIVERING 消息。
     first[0].lease_until = datetime.now(UTC) - timedelta(seconds=1)
     await session.commit()
     second = await service.claim(owner="worker-b")
@@ -250,8 +250,8 @@ async def test_grant_and_task_changes_roll_back_together(session) -> None:
         with pytest.raises(RuntimeError, match="injected failure"):
             await service.execute(task_id, approval_id=approval_id)
 
-    # The approval itself was committed earlier and remains valid, but neither
-    # its grant nor any task execution changes may survive the injected failure.
+    # 审批本身早已提交，仍然有效；但 Grant 和任务执行变化都不能
+    # 因这次注入异常而残留。
     refreshed = await session.get(TaskRecord, task_id)
     assert refreshed is not None and refreshed.state == "WAITING_APPROVAL"
     grants = (
@@ -270,7 +270,7 @@ async def test_grant_and_task_changes_roll_back_together(session) -> None:
     ).all()
     assert events == []
 
-    # Retrying the same approved intent now succeeds exactly once.
+    # 使用同一份批准意图重试，现在应当成功且只生效一次。
     completed = await service.execute(task_id, approval_id=approval_id)
     assert completed.state == "SUCCEEDED"
     grants = (

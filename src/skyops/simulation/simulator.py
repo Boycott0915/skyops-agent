@@ -1,12 +1,10 @@
-"""Deterministic drone simulator with fault injection.
+"""支持故障注入的确定性无人机仿真器。
 
-Design rules
-------------
-* No randomness, no wall-clock time, no I/O. ``tick`` is the only clock.
-* Every state change is recorded as an event so snapshots can be compared.
-* Rejected or unknown-outcome commands never mutate state; the caller must
-  reconcile instead of blindly retrying.
-* Receipts are identified by a deterministic ID so duplicates can be de-duplicated.
+设计规则：
+* 不使用随机数、真实时钟或任何 I/O，``tick`` 是唯一时钟。
+* 每次状态变化都记录事件，便于比较快照和确定性回放。
+* 被拒绝或结果未知的命令不得修改状态，调用方必须先对账，不能盲目重试。
+* 回执使用确定性 ID，重复回执可以可靠去重。
 """
 
 from __future__ import annotations
@@ -31,7 +29,7 @@ DEFAULT_NO_FLY_ZONES: tuple[NoFlyZone, ...] = (
     NoFlyZone("NFZ-2", min_x=-200.0, min_y=100.0, max_x=-100.0, max_y=200.0),
 )
 
-# Deterministic energy model: 1% battery per 250 m, plus a fixed takeoff cost.
+# 确定性的能耗模型：每 250 米消耗 1% 电量，起飞另计固定消耗。
 BATTERY_PCT_PER_METER = 1.0 / 250.0
 TAKEOFF_BATTERY_COST_PCT = 2.0
 
@@ -57,7 +55,7 @@ class Simulator:
     _applied_receipt_ids: list[str] = field(default_factory=list)
     _known_command_ids: set[str] = field(default_factory=set)
 
-    # ------------------------------------------------------------------ setup
+    # ------------------------------------------------------------------ 初始化
     def reset(self) -> None:
         self.state = DroneState()
         self.events = []
@@ -79,7 +77,7 @@ class Simulator:
             raise ValueError("battery percentage must be within [0, 100]")
         self.state.battery_pct = pct
 
-    # ------------------------------------------------------------------- ids
+    # ------------------------------------------------------------------- ID 生成
     def next_command_id(self) -> str:
         return f"cmd-{self._command_seq + 1:06d}"
 
@@ -94,7 +92,7 @@ class Simulator:
         self._evidence_seq += 1
         return f"ev-{self._evidence_seq:06d}"
 
-    # -------------------------------------------------------------- snapshot
+    # -------------------------------------------------------------- 状态快照
     def snapshot(self) -> SimulationSnapshot:
         return SimulationSnapshot(
             tick=self._tick,
@@ -113,7 +111,7 @@ class Simulator:
         self._pending = []
         self._evidence_seq = len(self.evidence)
 
-    # ----------------------------------------------------------------- clock
+    # ----------------------------------------------------------------- 时钟
     def tick(self) -> None:
         self._tick += 1
         still_pending: list[_Pending] = []
@@ -125,7 +123,7 @@ class Simulator:
                 still_pending.append(item)
         self._pending = still_pending
 
-    # ------------------------------------------------------------- receipts
+    # ------------------------------------------------------------- 回执处理
     def pending_receipts(self) -> list[Receipt]:
         return [item.receipt for item in self._pending]
 
@@ -140,7 +138,7 @@ class Simulator:
         self.events.append(f"receipt_applied:{receipt.receipt_id}:result={receipt.result}")
         return True
 
-    # -------------------------------------------------------------- commands
+    # -------------------------------------------------------------- 命令处理
     def _log(self, message: str) -> None:
         self.events.append(f"{self._tick}:{message}")
 
@@ -166,9 +164,8 @@ class Simulator:
         return None
 
     def _battery_check(self, distance_m: float) -> str | None:
-        # Simple deterministic model: only the outbound leg is checked. This is
-        # deliberately not a realistic energy model; it exists so that a
-        # LOW_BATTERY rejection path can be exercised in tests.
+        # 简化的确定性模型只检查去程能耗，不模拟真实电池。
+        # 它只用于触发 LOW_BATTERY 拒绝路径。
         projected = self.state.battery_pct - distance_m * BATTERY_PCT_PER_METER
         if projected < self.faults.low_battery_threshold_pct:
             return "LOW_BATTERY"
@@ -188,7 +185,7 @@ class Simulator:
     def _segment_intersects_zone(
         x0: float, y0: float, x1: float, y1: float, zone: NoFlyZone
     ) -> bool:
-        # Sample along the segment; conservative and good enough for simulation.
+        # 沿线段采样检查禁飞区；对仿真足够保守，不用于真实地理计算。
         steps = 200
         for i in range(steps + 1):
             t = i / steps
@@ -197,7 +194,7 @@ class Simulator:
         return False
 
     def _consume_fault(self) -> str | None:
-        """Return a one-shot fault reason if one is armed, and disarm it."""
+        """如果已布置一次性故障，返回故障原因并立即撤除该故障。"""
         if self.faults.drop_next_command:
             self.faults = self.faults.cleared()
             return "OUTCOME_UNKNOWN"
@@ -214,14 +211,14 @@ class Simulator:
 
         command_id = command.command_id or self._new_command_id()
         if command_id in self._known_command_ids:
-            # Idempotent replay: report the earlier outcome instead of re-executing.
+            # 幂等重放：返回已有结果，不重复执行命令。
             self._log(f"replay_ignored:{command_id}")
             return CommandResult.ok(command_id)
 
         fault = self._consume_fault()
         if fault:
-            # The command never reached the device: state is unchanged and the
-            # command must NOT be recorded as known, so reconcile reports NOT_APPLIED.
+            # 命令未到达设备，状态保持不变；也不能把它记为已知命令，
+            # 因此对账结果必须是 NOT_APPLIED。
             self._log(f"fault:{fault}:{command_id}")
             return CommandResult.reject(fault)
 
@@ -263,7 +260,7 @@ class Simulator:
             self._apply_receipt(receipt)
         return CommandResult.ok(command_id)
 
-    # ------------------------------------------------------------- helpers
+    # ------------------------------------------------------------- 辅助方法
     def _distance_for(self, command: MissionCommand) -> float:
         if command.kind == "takeoff":
             return TAKEOFF_BATTERY_COST_PCT / BATTERY_PCT_PER_METER
@@ -319,7 +316,7 @@ class Simulator:
             self.state.position = (0.0, 0.0, 0.0)
             self.state.status = "IDLE"
 
-    # ---------------------------------------------------------- convenience
+    # ---------------------------------------------------------- 便捷操作
     def takeoff(self, mission_id: str) -> CommandResult:
         return self.submit(MissionCommand("takeoff", {"mission_id": mission_id}))
 
@@ -337,7 +334,7 @@ class Simulator:
         return self.submit(MissionCommand("return_home", {"mission_id": mission_id}))
 
     def reconcile(self, command_id: str) -> str:
-        """Report whether a command with unknown outcome was actually applied."""
+        """报告结果未知的命令实际上是否已经执行。"""
         if command_id in self._known_command_ids:
             return "APPLIED"
         return "NOT_APPLIED"

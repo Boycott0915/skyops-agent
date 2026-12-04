@@ -1,8 +1,8 @@
-"""create task tables
+"""创建任务相关数据表。
 
-Revision ID: 20261203_0002
-Revises: 20261203_0001
-Create Date: 2026-12-03
+修订 ID：20261203_0002
+上一版本：20261203_0001
+创建日期：2026-12-03
 """
 
 from collections.abc import Sequence

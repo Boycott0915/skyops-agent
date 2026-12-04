@@ -29,7 +29,7 @@ class OIDCVerifier:
         try:
             # 根据 Token 的 kid 从 JWKS 选择公钥；网络或解析失败不能放行。
             return PyJWKClient(self.settings.oidc_jwks_url).get_signing_key_from_jwt(token).key
-        except Exception as exc:  # JWKS/network/parser failures must not bypass auth
+        except Exception as exc:  # JWKS 网络或解析失败不能绕过鉴权。
             raise AppError(ErrorCode.UNAUTHORIZED, "身份验证失败。", 401) from exc
 
     def verify_claims(self, token: str) -> dict[str, Any]:

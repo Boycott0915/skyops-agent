@@ -1,4 +1,4 @@
-"""ORM models. Business facts live here, not in LangGraph checkpoints."""
+"""ORM 数据模型。业务事实保存在这里，不放在 LangGraph Checkpoint 中。"""
 
 from __future__ import annotations
 

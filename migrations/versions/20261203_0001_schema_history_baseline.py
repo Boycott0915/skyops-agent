@@ -1,8 +1,8 @@
-"""create schema history baseline
+"""创建 schema 历史基线。
 
-Revision ID: 20261203_0001
-Revises:
-Create Date: 2026-12-03
+修订 ID：20261203_0001
+上一版本：无
+创建日期：2026-12-03
 """
 
 from collections.abc import Sequence
@@ -16,7 +16,7 @@ depends_on: str | Sequence[str] | None = None
 
 
 def upgrade() -> None:
-    # Baseline only: business tables arrive with Step 3 and later steps.
+    # 这里只建立迁移基线；业务表由后续版本逐步加入。
     op.execute("SELECT 1")
 
 

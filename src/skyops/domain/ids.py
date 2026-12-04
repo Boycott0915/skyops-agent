@@ -14,7 +14,7 @@ _PREFIXES = {
 
 
 def _id(kind: str) -> str:
-    # Time-ordered prefix keeps IDs roughly sortable; random suffix avoids collisions.
+    # 时间有序前缀让 ID 基本可排序，随机后缀避免并发碰撞。
     ts = int(time.time() * 1000)
     return f"{_PREFIXES[kind]}_{ts:x}{secrets.token_hex(6)}"
 

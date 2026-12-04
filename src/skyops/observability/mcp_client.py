@@ -1,4 +1,4 @@
-"""Observed MCP client with W3C trace propagation over real HTTP."""
+"""带 W3C Trace Context 传播的真实 HTTP MCP Client。"""
 
 from __future__ import annotations
 
@@ -23,8 +23,8 @@ class ObservedMCPClient:
             "mcp.call", attributes={"mcp.tool.name": name}
         ) as span:
             try:
-                # The transport is created with the current traceparent, so the
-                # receiving ASGI middleware continues the same trace.
+                # 创建传输时注入当前 traceparent，接收方的 ASGI 中间件
+                # 才能继续同一条 Trace。
                 async with (
                     httpx.AsyncClient(headers=current_trace_headers()) as http_client,
                     streamable_http_client(self.url, http_client=http_client) as (

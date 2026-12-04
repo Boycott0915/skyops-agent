@@ -1,1 +1,1 @@
-"""SkyOps test suite."""
+"""SkyOps 测试套件。"""

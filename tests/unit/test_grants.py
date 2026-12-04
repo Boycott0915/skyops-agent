@@ -1,4 +1,4 @@
-"""Acceptance tests for approval-bound, single-use execution grants."""
+"""审批绑定的一次性执行 Grant 验收测试。"""
 
 import pytest
 
@@ -51,7 +51,7 @@ def test_claim_rejects_when_intent_changed() -> None:
     grant_id = issuer.issue(
         new_grant_id(), approval_id=approval_id, mission_id=new_mission_id()
     ).grant_id
-    # Operator edits the route after approval: the live intent no longer matches.
+    # 审批后修改路线：当前意图与批准摘要不再一致。
     with pytest.raises(GrantError) as exc:
         issuer.claim(grant_id, current_intent_digest=_intent_digest(route_version="2"))
     assert exc.value.code == "INTENT_CHANGED"
@@ -91,7 +91,7 @@ def test_expired_grant_cannot_be_claimed() -> None:
     grant_id = issuer.issue(
         new_grant_id(), approval_id=approval_id, mission_id="m-1", ttl_seconds=10
     ).grant_id
-    issuer._now = lambda: 2_000.0  # simulate time passing beyond the TTL
+    issuer._now = lambda: 2_000.0  # 模拟时间超过 TTL。
     with pytest.raises(GrantError) as exc:
         issuer.claim(grant_id, current_intent_digest=digest, mission_id="m-1")
     assert exc.value.code == "GRANT_EXPIRED"

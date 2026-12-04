@@ -1,1 +1,1 @@
-"""Offline system evaluation harness for SkyOps."""
+"""SkyOps 离线系统评测工具。"""

@@ -1,11 +1,11 @@
-"""Acceptance tests for the LangGraph runtime (Step 5).
+"""LangGraph 运行时验收测试（Step 5）。
 
-The important properties:
-* the graph persists via a real PostgreSQL checkpointer,
-* it stops at ``WAITING_APPROVAL`` using ``interrupt``,
-* resuming with ``Command(resume=...)`` continues from the checkpoint,
-* a node that already produced a side effect is **not re-executed** on resume,
-* a rejected approval routes to ``MANUAL_REVIEW`` without touching the simulator.
+重点验证：
+* 使用真实 PostgreSQL Checkpointer 持久化图状态；
+* 使用 interrupt 在 WAITING_APPROVAL 暂停；
+* 使用 Command(resume=...) 从检查点继续；
+* 已产生副作用的节点在恢复时不会重复执行；
+* 审批拒绝会进入 MANUAL_REVIEW，不再执行仿真动作。
 """
 
 import pytest
@@ -36,7 +36,7 @@ def pg_dsn() -> str:
 
 
 async def _drain(stream) -> tuple[GraphState, list[str]]:
-    """Consume an async stream and return the final state and node order."""
+    """消费异步事件流，返回最终状态和节点执行顺序。"""
     state: GraphState | None = None
     nodes: list[str] = []
     async for mode, chunk in stream:
@@ -60,7 +60,7 @@ async def test_graph_pauses_at_approval_and_persists_checkpoint(saver) -> None:
         )
     )
     assert state["phase"] == "WAITING_APPROVAL"
-    # LangGraph emits a "__interrupt__" update when interrupt() fires inside approval_gate.
+    # approval_gate 内触发 interrupt 时，LangGraph 会发出 __interrupt__ 更新。
     assert "approval_gate" in nodes or "__interrupt__" in nodes
     assert state["evidence_ids"], "evidence must be collected before approval"
 
@@ -114,7 +114,7 @@ async def test_resume_with_reject_goes_to_manual_review_without_execution(saver)
 
 @pytest.mark.asyncio
 async def test_checkpointer_round_trip_across_graph_instances(saver) -> None:
-    """Simulate a worker restart: a brand-new graph object resumes from the DB."""
+    """模拟进程恢复：创建全新的图实例，从数据库检查点继续执行。"""
     cfg = {"configurable": {"thread_id": "t-restart"}}
     first = build_graph(saver)
     await _drain(
@@ -125,7 +125,7 @@ async def test_checkpointer_round_trip_across_graph_instances(saver) -> None:
         )
     )
 
-    second = build_graph(saver)  # new instance, same thread_id
+    second = build_graph(saver)  # 新图实例，但使用相同的 thread_id。
     snap = await second.aget_state(cfg)
     assert snap.values["phase"] == "WAITING_APPROVAL"
     assert snap.next == ("approval_gate",)
@@ -153,7 +153,7 @@ async def test_double_resume_is_rejected(saver) -> None:
     await _drain(
         graph.astream(Command(resume=ApprovalDecision.APPROVE), cfg, stream_mode=["values"])
     )
-    # The graph is already complete; resuming again must not re-execute anything.
+    # 图已经完成，再次 resume 不得重复执行任何节点。
     state, nodes = await _drain(
         graph.astream(
             Command(resume=ApprovalDecision.APPROVE), cfg, stream_mode=["values", "updates"]
@@ -179,6 +179,6 @@ async def test_history_records_every_superstep(saver) -> None:
     )
     history = [s async for s in graph.aget_state_history(cfg)]
     assert len(history) >= 3
-    # The earliest snapshot is the raw input (no "phase" yet); later ones carry phase.
+    # 最早快照只有原始输入、没有 phase；后续快照才包含阶段状态。
     phases = [h.values.get("phase") for h in history]
     assert "SUCCEEDED" in phases and "WAITING_APPROVAL" in phases

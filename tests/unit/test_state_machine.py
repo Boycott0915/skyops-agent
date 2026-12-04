@@ -1,4 +1,4 @@
-"""Acceptance tests for the task state machine (written before implementation)."""
+"""任务状态机的验收测试（先于实现编写）。"""
 
 import pytest
 

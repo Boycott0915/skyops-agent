@@ -1,9 +1,8 @@
-"""Shared pytest configuration.
+"""共享 pytest 配置。
 
-LangGraph 1.1.x emits a pending-deprecation warning at *import time* from
-``langgraph.checkpoint.base``. Import-time warnings fire before pytest's
-``filterwarnings`` ini option is applied, so we silence it here. Remove this
-once the upstream default is settled.
+LangGraph 1.1.x 会在导入阶段从 ``langgraph.checkpoint.base`` 发出
+PendingDeprecationWarning。该警告早于 pytest 配置中的 filterwarnings，
+因此在这里显式屏蔽；上游默认值稳定后可以删除这段处理。
 """
 
 import warnings

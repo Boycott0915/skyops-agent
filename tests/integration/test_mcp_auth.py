@@ -89,7 +89,7 @@ async def test_inspector_can_initialize_list_and_call_allowed_tool(secured_mcp) 
 async def test_valid_token_without_tool_scope_is_rejected(secured_mcp) -> None:
     url, config = secured_mcp
     client = ConfiguredMCPClient(config, url=url, token=_token("reviewer", "mcp-reviewer"))
-    await client.list_tools()  # Authentication succeeds; authorization is tool-specific.
+    await client.list_tools()  # 身份认证成功，但具体工具还要单独检查 Scope。
     result = await client.call_tool("asset.get", {"asset_id": "ast_pump_0001"})
     assert result.isError is True
     assert "insufficient_scope" in str(result.content)

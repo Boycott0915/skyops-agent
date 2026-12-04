@@ -1,4 +1,4 @@
-"""Acceptance tests for the deterministic simulator (written before implementation)."""
+"""确定性仿真器的验收测试（先于实现编写）。"""
 
 import json
 
@@ -92,7 +92,7 @@ def test_fly_to_moves_and_consumes_battery_deterministically() -> None:
     sim.takeoff("m-1")
     battery_after_takeoff = sim.state.battery_pct
     assert battery_after_takeoff == pytest.approx(98.0)
-    sim.fly_to("m-1", 0.0, 100.0, 20.0)  # due north: clear of both no-fly zones
+    sim.fly_to("m-1", 0.0, 100.0, 20.0)  # 向正北飞行，避开两个禁飞区。
     assert sim.state.position == (0.0, 100.0, 20.0)
     assert sim.state.battery_pct == pytest.approx(98.0 - 100.0 / 250.0)
     assert sim.state.distance_m == pytest.approx(100.0)
@@ -101,7 +101,7 @@ def test_fly_to_moves_and_consumes_battery_deterministically() -> None:
 def test_no_fly_zone_rejects_direct_path() -> None:
     sim = _seeded()
     sim.takeoff("m-1")
-    result = sim.fly_to("m-1", 200.0, 0.0, 20.0)  # crosses NFZ-1
+    result = sim.fly_to("m-1", 200.0, 0.0, 20.0)  # 航线会穿过 NFZ-1。
     assert result.accepted is False
     assert result.reason == "NO_FLY_ZONE"
     assert sim.state.position == (0.0, 0.0, 20.0) or sim.state.position == (0.0, 0.0, 0.0)
@@ -124,7 +124,7 @@ def test_fault_drop_makes_outcome_unknown_then_reconcile() -> None:
     result = sim.fly_to("m-1", 10.0, 0.0, 20.0)
     assert result.accepted is False
     assert result.reason == "OUTCOME_UNKNOWN"
-    # Nothing changed, and the caller must reconcile instead of blindly retrying.
+    # 状态没有变化；调用方必须先对账，不能盲目重试。
     assert sim.state.position == (0.0, 0.0, 20.0)
     assert sim.reconcile("m-1") == "NOT_APPLIED"
 
@@ -136,11 +136,11 @@ def test_fault_delayed_receipt_delivers_later() -> None:
     cmd = MissionCommand("fly_to", params={"x": 10.0, "y": 0.0, "z": 20.0})
     ack = sim.submit(cmd)
     assert ack.accepted is True
-    # The state already changed, but the receipt is delayed: callers must not
-    # treat the absence of a receipt as failure and must not blindly retry.
+    # 状态已经改变，但回执延迟到达：调用方不能把“暂时没有回执”
+    # 当成失败，也不能盲目重发命令。
     assert sim.state.position == (10.0, 0.0, 20.0)
     assert len(sim.pending_receipts()) == 1
-    assert sim.applied_receipts() == 1  # only the takeoff receipt so far
+    assert sim.applied_receipts() == 1  # 此时只有起飞回执。
     sim.tick()
     assert sim.applied_receipts() == 1
     sim.tick()
@@ -154,8 +154,8 @@ def test_fault_duplicate_receipt_is_idempotent() -> None:
     sim.set_faults(FaultProfile(duplicate_receipt=True))
     cmd = MissionCommand("fly_to", params={"x": 10.0, "y": 0.0, "z": 20.0})
     sim.submit(cmd)
-    # Both copies were delivered, but only one was applied; the duplicate was ignored.
-    assert sim.applied_receipts() == 2  # takeoff + one fly_to receipt
+    # 两份回执都已送达，但只有一份被应用，重复回执被忽略。
+    assert sim.applied_receipts() == 2  # 当前已有起飞和一次 fly_to 两条回执。
     assert sum(1 for e in sim.events if "duplicate_receipt_ignored" in e) == 1
 
 
@@ -166,7 +166,7 @@ def test_invalid_command_is_rejected_without_state_change() -> None:
     assert result.accepted is False
     assert result.reason == "UNKNOWN_COMMAND"
     after = sim.snapshot()
-    # Drone state is untouched; only an audit event records the rejection.
+    # 无人机状态不变，只在审计事件中记录这次拒绝。
     assert after.drone == before.drone
     assert after.tick == before.tick
     assert after.events == (*before.events, "0:rejected:UNKNOWN_COMMAND")

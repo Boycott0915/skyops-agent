@@ -1,1 +1,1 @@
-"""Database metadata and session management."""
+"""数据库元数据与会话管理。"""

@@ -1,1 +1,1 @@
-"""Configuration, errors and logging shared by all layers."""
+"""供各层共享的配置、错误和日志能力。"""

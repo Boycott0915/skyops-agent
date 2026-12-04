@@ -1,6 +1,5 @@
-"""Domain model: explicit state machines, identifiers and invariants.
+"""领域模型：显式状态机、标识符和不变量。
 
-This layer has no I/O and no framework dependency. It is the single source of
-truth for which transitions are legal; LangGraph and the API must consult it
-rather than duplicating state rules.
+这一层没有 I/O，也不依赖具体框架。它统一规定哪些状态迁移合法；
+LangGraph 和 API 必须复用这些规则，不能各自复制一套状态判断。
 """

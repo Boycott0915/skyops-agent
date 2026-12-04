@@ -1,4 +1,4 @@
-"""Validate local development dependencies without printing credentials."""
+"""检查本地开发依赖，不打印任何凭据。"""
 
 import asyncio
 import os

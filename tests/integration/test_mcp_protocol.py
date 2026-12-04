@@ -1,8 +1,8 @@
-"""Protocol-level tests for the MCP tool layer (Step 6).
+"""MCP 工具层的协议级测试（Step 6）。
 
-A real Uvicorn server runs in a dedicated thread. The real MCP client enters
-and exits its anyio task group inside each test function, avoiding the
-cross-task cancel-scope problem caused by async-generator fixtures.
+真实 Uvicorn 在独立线程中运行。真实 MCP Client 在每个测试函数内部
+进入并退出 anyio 任务组，避免异步生成器 fixture 造成跨任务 cancel-scope
+清理错误。
 """
 
 import socket
@@ -123,7 +123,7 @@ async def test_schema_violation_is_tool_error(mcp_url: str) -> None:
 async def test_asset_not_found_is_business_error(mcp_url: str) -> None:
     async with open_session(mcp_url) as session:
         result = await session.call_tool("asset.get", {"asset_id": "ast_missing"})
-        assert result.isError is False  # business outcome, not a tool failure
+        assert result.isError is False  # 业务查询完成，不是工具执行失败。
         data = _structured(result)
         assert data["error"]["code"] == "NOT_FOUND"
 

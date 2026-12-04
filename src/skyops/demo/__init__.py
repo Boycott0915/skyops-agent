@@ -1,1 +1,1 @@
-"""Synthetic demo data and fixture loading."""
+"""合成演示数据与 fixture 加载。"""

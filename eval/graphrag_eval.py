@@ -1,4 +1,4 @@
-"""Reproducible GraphRAG comparison on synthetic multi-hop questions."""
+"""在合成多跳问题上进行可复现的 GraphRAG 对照评测。"""
 
 from __future__ import annotations
 

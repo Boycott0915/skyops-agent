@@ -18,12 +18,12 @@ class PlanResult:
     waypoints: list[Point]
     distance_m: float
     algorithm_version: str
-    # Actual collision-free paths for each high-level leg, including detours.
+    # 保存每个高层航段的实际无碰撞路径，包括绕行点。
     legs: list[list[Point]] = field(default_factory=list)
 
 
 class AStarPlanner:
-    """Bounded 8-neighbour A* over a local planar grid."""
+    """在本地平面网格上执行有边界的八邻居 A* 搜索。"""
 
     def __init__(self, cell_size: float = 10.0, max_nodes: int = 20000) -> None:
         self.cell_size = cell_size

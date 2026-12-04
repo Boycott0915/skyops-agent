@@ -1,14 +1,12 @@
-"""Task service: the one place that drives state transitions and side effects.
+"""任务服务：统一推进状态迁移和副作用。
 
-Rules
------
-* Every state change goes through ``TaskStateMachine`` and is persisted in the
-  same transaction as its event, so the DB can never hold an illegal state.
-* ``execute_task`` drives persistent HTTP tasks directly through this service.
-  The independent LangGraph checkpoint example lives in ``runtime/graph.py``;
-  it does not replace this HTTP execution path.
-* ``OUTCOME_UNKNOWN`` from the simulator routes to ``MANUAL_REVIEW`` rather than
-  being retried or reported as success.
+规则：
+* 每次状态变化都经过 ``TaskStateMachine``，并与对应事件在同一事务中
+  持久化，数据库中不应出现非法状态。
+* HTTP 的 ``execute_task`` 直接通过本服务推进持久化任务；独立的
+  LangGraph Checkpoint 示例位于 ``runtime/graph.py``，不会替代此路径。
+* 仿真器返回 ``OUTCOME_UNKNOWN`` 时转入 ``MANUAL_REVIEW``，不盲目重试，
+  更不能报告成功。
 """
 
 from __future__ import annotations
@@ -79,7 +77,7 @@ class TaskService:
         self.session = session
         self._rebuild_machines: dict[str, TaskStateMachine] = {}
 
-    # ------------------------------------------------------------- helpers
+    # ------------------------------------------------------------- 辅助方法
     async def _get_task(self, task_id: str) -> TaskRecord:
         record = await self.session.scalar(
             select(TaskRecord)
@@ -154,7 +152,7 @@ class TaskService:
             {"from": transition.source.value, "to": target.value, "note": note},
         )
 
-    # -------------------------------------------------------------- create
+    # -------------------------------------------------------------- 创建任务
     async def create_task(self, payload: dict[str, Any]) -> tuple[TaskRecord, bool]:
         asset = find_asset(payload["asset_id"])
         if asset is None:
@@ -192,8 +190,8 @@ class TaskService:
             )
             await self.session.commit()
         except IntegrityError as exc:
-            # Another request won the same idempotency key. Roll back this
-            # transaction and return the already-committed task, never a duplicate.
+            # 另一个并发请求已抢先写入同一幂等键。回滚当前事务并重读
+            # 已提交任务，绝不创建重复任务。
             await self.session.rollback()
             existing = await self.session.get(IdempotencyRecord, key)
             if existing is None:
@@ -206,7 +204,7 @@ class TaskService:
             return await self._get_task(existing.task_id), False
         return record, True
 
-    # ---------------------------------------------------------------- read
+    # ---------------------------------------------------------------- 查询
     async def get_task(self, task_id: str) -> TaskRecord:
         return await self._get_task(task_id)
 
@@ -214,7 +212,7 @@ class TaskService:
         record = await self._get_task(task_id)
         return list(record.events)
 
-    # -------------------------------------------------------------- cancel
+    # -------------------------------------------------------------- 取消任务
     async def cancel(self, task_id: str, actor: str = "user") -> TaskRecord:
         record = await self._get_task(task_id)
         machine = await self._machine_for(record)
@@ -223,7 +221,7 @@ class TaskService:
         await self.session.commit()
         return record
 
-    # ------------------------------------------------------------- execute
+    # ------------------------------------------------------------- 执行任务
     async def execute(
         self,
         task_id: str,
@@ -248,10 +246,10 @@ class TaskService:
         asset = find_asset(record.asset_id)
         assert asset is not None
 
-        # 1. Intake -> evidence collection
+        # 1. 接收任务后进入证据收集阶段。
         await self._transition(record, machine, TaskState.EVIDENCE_COLLECTING, actor=actor)
 
-        # 2. Collect evidence from the simulator (deterministic, in-memory)
+        # 2. 用确定性的纯内存仿真器收集证据。
         sim = Simulator()
         sim.reset()
         sim.set_faults(FaultProfile(**({fault: True} if fault else {})))
@@ -311,13 +309,13 @@ class TaskService:
                 {"evidence_id": row.evidence_id, "sha256": ev.content_sha256},
             )
 
-        # 3. Diagnose -> plan -> validate (deterministic placeholders for Step 4)
+        # 3. 依次经过诊断、计划和校验（这里仍是确定性示例节点）。
         await self._transition(record, machine, TaskState.DIAGNOSING, actor=actor)
         await self._transition(record, machine, TaskState.PLANNING, actor=actor)
         await self._transition(record, machine, TaskState.VALIDATING, actor=actor)
         await self._transition(record, machine, TaskState.WAITING_APPROVAL, actor=actor)
 
-        # 4. Stop at the approval boundary. No grant is fabricated by the executor.
+        # 4. 在审批边界暂停，执行器不会自动伪造批准。
         await self._append_event(record, "approval_required", "system", {"task_id": task_id})
         await self.session.commit()
         return ExecuteResult(

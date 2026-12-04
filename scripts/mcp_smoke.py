@@ -1,4 +1,4 @@
-"""Run a real MCP initialize/list/call smoke test against a configured server."""
+"""对配置中的 MCP Server 执行真实的 initialize/list/call 冒烟测试。"""
 
 import argparse
 import asyncio

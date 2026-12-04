@@ -28,7 +28,7 @@ class RouteService:
     async def validate(
         self, plan: PlanResult, max_distance_m: float | None = None
     ) -> RouteValidation:
-        # Always use current geofences; a cached plan may have become invalid.
+        # 始终读取当前禁飞区；缓存的旧航线可能已经失效。
         zones = await self.geofences.active()
         reasons: list[str] = []
         if max_distance_m is not None and plan.distance_m > max_distance_m:

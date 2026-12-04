@@ -1,7 +1,7 @@
-"""Run a reproducible system evaluation in a fresh PostgreSQL container.
+"""在全新 PostgreSQL 容器中运行可复现的系统评测。
 
-No paid model, real drone or company data is used. Every reported number comes
-from this run; the command fails if any scenario fails.
+不使用付费模型、真实无人机或公司数据。报告中的数值全部来自本次运行；
+只要有一个场景失败，命令就以失败状态退出。
 """
 
 from __future__ import annotations
@@ -177,7 +177,7 @@ class EvalRunner:
                 actual = await self._run_kind(case)
                 expected = case.get("expected", case.get("expected_status"))
                 passed = actual == expected
-            except Exception as exc:  # record and continue so the report shows all failures
+            except Exception as exc:  # 记录失败后继续，让报告包含所有失败场景。
                 actual = f"{type(exc).__name__}: {exc}"
                 passed = False
             self.results.append(

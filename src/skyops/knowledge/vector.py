@@ -10,10 +10,10 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 
 
 class HashingEmbedder:
-    """Deterministic offline embedding baseline, not a semantic model.
+    """确定性的离线向量基线，不是语义模型。
 
-    It exists for reproducible tests. Production can replace it with an actual
-    embedding provider without changing the vector-store interface.
+    它只用于可复现测试。生产环境可以在不改变向量存储接口的情况下，
+    替换为真实的 Embedding 提供方。
     """
 
     def __init__(self, dimensions: int = 64) -> None:
@@ -67,7 +67,7 @@ class InMemoryVectorStore:
 
 
 class PgVectorStore:
-    """Real pgvector adapter. Requires the pgvector PostgreSQL extension."""
+    """真实 pgvector 适配器，需要 PostgreSQL 的 pgvector 扩展。"""
 
     def __init__(self, engine: AsyncEngine, embedder: HashingEmbedder | None = None) -> None:
         self.engine = engine

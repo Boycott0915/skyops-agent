@@ -1,4 +1,4 @@
-"""Immutable Run Manifest and replay boundary."""
+"""不可变 Run Manifest 与回放边界。"""
 
 from __future__ import annotations
 
@@ -54,7 +54,7 @@ class RunManifest:
         }
 
     def replay(self) -> dict[str, Any]:
-        """Replay is read-only by definition; it never re-executes a side effect."""
+        """回放按定义只读，绝不重新执行任何副作用。"""
         return {
             "mode": "replay",
             "run_id": self.run_id,

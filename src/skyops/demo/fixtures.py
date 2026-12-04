@@ -1,7 +1,6 @@
-"""Loader for synthetic demo fixtures.
+"""加载合成演示 fixture。
 
-Fixtures are packaged inside the library so tests and MCP servers can rely on
-them without touching any real company data.
+fixture 随库一起打包，测试和 MCP Server 可以离线使用，不接触任何真实公司数据。
 """
 
 from __future__ import annotations

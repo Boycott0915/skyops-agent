@@ -1,4 +1,4 @@
-"""Small deterministic route-tool baseline comparison; not a business benchmark."""
+"""小型确定性航线工具基线对照，不作为业务性能指标。"""
 
 import json
 from datetime import UTC, datetime

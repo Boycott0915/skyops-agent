@@ -1,4 +1,4 @@
-"""MCP tool servers (Streamable HTTP via the official SDK)."""
+"""MCP 工具服务（基于官方 SDK 的 Streamable HTTP）。"""
 
 from skyops.mcp.server import build_mcp_server
 

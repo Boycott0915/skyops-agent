@@ -25,7 +25,7 @@ class MCPAuthConfig(MCPModel):
     audience: str = "skyops-api"
     jwks_url: str | None = "http://localhost:8080/realms/skyops/protocol/openid-connect/certs"
     resource_url: str = "http://127.0.0.1:8001/mcp"
-    # Transport-wide scopes; individual tools additionally declare their own scope.
+    # 整个 MCP 传输统一要求的 Scope；各工具还会声明自己的权限。
     required_scopes: list[str] = Field(default_factory=list)
 
 
@@ -65,8 +65,8 @@ class MCPConfig(MCPModel):
 
     @model_validator(mode="after")
     def check_stateless_json_combination(self) -> MCPConfig:
-        # This project intentionally uses stateless JSON Streamable HTTP. Keeping
-        # both switches visible prevents accidentally falling back to legacy SSE.
+        # 本项目刻意使用无状态 JSON Streamable HTTP。显式保留两个开关，
+        # 防止误退回旧版 SSE 传输。
         if self.server.transport != "streamable-http":
             raise ValueError("only streamable-http is supported")
         return self

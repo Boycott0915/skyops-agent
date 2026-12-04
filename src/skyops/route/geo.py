@@ -35,7 +35,7 @@ class InMemoryGeofenceStore:
 
 
 class PostGISRouteStore:
-    """PostGIS store for local planar demo coordinates (SRID 0, not WGS84)."""
+    """使用本地平面演示坐标的 PostGIS 存储（SRID 0，不是 WGS84）。"""
 
     def __init__(self, engine: AsyncEngine) -> None:
         self.engine = engine

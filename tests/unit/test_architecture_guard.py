@@ -1,7 +1,7 @@
-"""Architecture guard: nothing in this project may talk to real drones.
+"""架构守卫：本项目任何代码都不得连接真实无人机。
 
-This test exists so that introducing real-device I/O requires a deliberate,
-reviewed change rather than an accidental import.
+如果未来要引入真实设备 I/O，必须经过明确评审并修改本测试，不能靠
+一次不经意的 import 绕过仿真边界。
 """
 
 import ast

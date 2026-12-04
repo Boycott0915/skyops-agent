@@ -38,9 +38,8 @@ from skyops.simulation.simulator import Simulator
 TOOL_RESULT_SCHEMA = "skyops.tool-result.v1"
 SERVER_VERSION = "1.0.0"
 _issuer = GrantIssuer()
-# Process-local protocol examples: the grant issuer, routes, workorders and
-# receipts are lost when this MCP process restarts. The database-backed
-# approval and Outbox examples live in services/, not in this tool layer.
+# 这些只是进程内协议样例：GrantIssuer、航线、工单和回执都会在
+# MCP 进程重启后丢失。数据库版审批与 Outbox 位于 services/，不在本工具层。
 _routes: dict[str, dict[str, Any]] = {}
 _workorders: dict[str, dict[str, Any]] = {}
 _workorder_hashes: dict[str, str] = {}
@@ -193,15 +192,22 @@ def _register(
 ) -> None:
     # 先用官方 Tool 提取函数信息，再用我们的输入 Model 覆盖参数 Schema，
     # 使工具发现阶段就能看到 additionalProperties=false。
-    base = Tool.from_function(fn, name=name, description=description)
-    base.parameters = model.model_json_schema()
+    base = Tool.from_function(
+        fn, name=name, description=description
+    )  # 根据 Python 函数创建 MCP SDK 的基础 Tool 对象
+    base.parameters = (
+        model.model_json_schema()
+    )  # ：根据输入 Model 生成参数 Schema，供 Client 发现工具时查看
     strict = StrictTool(**base.__dict__, required_scope=required_scope, auth_required=auth_required)
     StrictTool.models[name] = model
     # SDK v1.30 没有“注册既有 Tool 对象”的公开 API，只能在这里做
     # 私有适配。升级 SDK 时必须用协议测试防止这个入口失效。
-    server._tool_manager._tools[name] = strict  # noqa: SLF001
+    server._tool_manager._tools[name] = (
+        strict  # 把工具登记到 Server 的工具管理器，Client 才能发现和调用它
+    )
 
 
+# 第205行：定义“组装 MCP Server”的函数
 def build_mcp_server(name: str | None = None, config: MCPConfig | None = None) -> FastMCP:
     cfg = config or load_mcp_config()
     token_verifier = None
@@ -304,7 +310,7 @@ def build_mcp_server(name: str | None = None, config: MCPConfig | None = None) -
         args = {"asset_id": asset_id, "window": window}
         if find_asset(asset_id) is None:
             return _fail("telemetry.get", started, args, "NOT_FOUND", "asset not found")
-        # Synthetic telemetry: deterministic values for protocol tests only.
+        # 合成遥测：只为协议测试提供确定性数据，不代表真实设备读数。
         data = {
             "asset_id": asset_id,
             "window": window,
@@ -484,7 +490,13 @@ def build_mcp_server(name: str | None = None, config: MCPConfig | None = None) -
         return _ok("knowledge.query", started, args, {"items": items, "total": len(items)})
 
     registrations = (
-        (asset_get, "asset.get", "Look up a synthetic asset by ID.", AssetGetIn, "asset:read"),
+        (
+            asset_get,  # 真正执行查询的 Python 函数
+            "asset.get",  # Client 调用时使用的工具名
+            "Look up a synthetic asset by ID.",  # 工具用途说明，供 Client 发现工具时阅读
+            AssetGetIn,  # 参数合同：调用时必须传什么样的数据
+            "asset:read",  # 调用该工具需要的权限 Scope
+        ),
         (
             asset_search,
             "asset.search",

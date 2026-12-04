@@ -1,4 +1,4 @@
-"""Recursive redaction for logs, traces and manifests."""
+"""用于日志、Trace 和 Manifest 的递归敏感信息脱敏。"""
 
 from __future__ import annotations
 

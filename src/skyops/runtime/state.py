@@ -1,4 +1,4 @@
-"""Public re-exports for graph state types (kept separate from node logic)."""
+"""图状态类型的公开导出，与节点逻辑分开维护。"""
 
 from skyops.runtime.graph import ApprovalDecision, GraphInput, GraphState
 

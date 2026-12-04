@@ -1,4 +1,4 @@
-"""Langfuse adapter for model calls; raw prompts are never logged by default."""
+"""模型调用的 Langfuse 适配器，默认不记录原始 Prompt。"""
 
 from __future__ import annotations
 

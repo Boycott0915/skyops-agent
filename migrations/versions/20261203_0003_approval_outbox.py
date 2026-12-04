@@ -1,8 +1,8 @@
-"""create approval grant and outbox tables
+"""创建审批 Grant 与 Outbox 数据表。
 
-Revision ID: 20261203_0003
-Revises: 20261203_0002
-Create Date: 2026-12-03
+修订 ID：20261203_0003
+上一版本：20261203_0002
+创建日期：2026-12-03
 """
 
 from collections.abc import Sequence

@@ -1,1 +1,1 @@
-"""Packaged synthetic fixtures."""
+"""随包提供的合成 fixture。"""

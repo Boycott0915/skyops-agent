@@ -1,7 +1,7 @@
-"""Acceptance tests for the minimal end-to-end inspection loop (Step 4).
+"""最小巡检闭环的端到端验收测试（Step 4）。
 
-These run against real PostgreSQL because the whole point of this step is that
-task state survives across requests and processes.
+这些测试使用真实 PostgreSQL，因为本步骤的关键就是任务状态能够跨请求、
+跨进程保留，而不是只在内存里暂时存在。
 """
 
 import asyncio
@@ -46,7 +46,7 @@ def pg_url() -> str:
 
 @pytest.fixture
 async def pg_engine_clean(pg_url: str):
-    """Reset business tables before each test so tests are order-independent."""
+    """每个测试前重置业务表，保证测试之间互不影响。"""
     from skyops.db.base import Base
     from skyops.demo.fixtures import load_fixtures  # noqa: F401  (ensure demo module loaded)
 
@@ -82,7 +82,7 @@ async def test_normal_task_reaches_succeeded_with_evidence(
     assert task["state"] == "INTAKE"
     assert task["requester_id"] == "inspector-1"
 
-    # First execution must stop at the approval boundary, never auto-approve.
+    # 第一次执行必须停在审批边界，不能自动批准。
     first = await client.post(f"/api/tasks/{task_id}/execute", headers=inspector)
     assert first.status_code == 200, first.text
     assert first.json()["state"] == "WAITING_APPROVAL"
@@ -124,7 +124,7 @@ async def test_failed_execution_does_not_fake_success(client: AsyncClient) -> No
     body = executed.json()
     assert body["state"] == "MANUAL_REVIEW"
     assert body["verification"]["verified"] is False
-    # State must not claim success anywhere.
+    # 任何状态或返回字段都不能声称任务已经成功。
     assert body["state"] != "SUCCEEDED"
 
 
@@ -161,7 +161,7 @@ async def test_cancel_before_execution(client: AsyncClient) -> None:
     cancelled = await client.post(f"/api/tasks/{task_id}/cancel")
     assert cancelled.status_code == 200
     assert cancelled.json()["state"] == "CANCELLED"
-    # Terminal: further execution must be rejected.
+    # 已到终态后，再次执行必须被拒绝。
     again = await client.post(f"/api/tasks/{task_id}/execute")
     assert again.status_code == 409
 

@@ -81,7 +81,7 @@ def _simulator_for(state: GraphState) -> Simulator:
     return sim
 
 
-# ------------------------------------------------------------------- nodes
+# ------------------------------------------------------------------- 节点
 async def collect_evidence(state: GraphState) -> dict[str, Any]:
     from skyops.demo.fixtures import find_asset
 
@@ -176,7 +176,7 @@ async def verify(state: GraphState) -> dict[str, Any]:
     return {"phase": "SUCCEEDED", "verified": True, "side_effects": ["verify"]}
 
 
-# ------------------------------------------------------------------- edges
+# ------------------------------------------------------------------- 路由边
 def _after_collect(state: GraphState) -> str:
     return "manual" if state["phase"] == "MANUAL_REVIEW" else "diagnose"
 

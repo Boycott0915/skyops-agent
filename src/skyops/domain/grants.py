@@ -1,18 +1,17 @@
-"""Approval-bound, short-lived, single-consumption execution grants.
+"""与审批绑定、短期有效、只能消费一次的执行授权。
 
-A grant is the *only* thing that authorises a high-risk tool call. It binds:
+Grant 是高风险工具调用的唯一执行凭据，绑定：
 
-* an approved ``approval_id`` (requester != reviewer is enforced upstream),
-* the ``intent_digest`` of the exact parameters that were approved,
-* the ``mission_id`` the approval applies to,
-* an expiry wall-clock time.
+* 已批准的 ``approval_id``，上游已强制申请人与审批人不同；
+* 批准参数的精确 ``intent_digest``；
+* 授权对应的 ``mission_id``；
+* 基于实际时间的过期时间。
 
-Claiming a grant consumes it; a changed intent, a different mission, an expired
-grant or a second claim all fail closed with a stable error code.
+领取即消费。参数变化、任务不符、授权过期或重复领取都必须失败关闭，
+并返回稳定的错误码。
 
-The in-memory implementation is deliberately small. Step 7 moves the same
-semantics into PostgreSQL with row locks and unique constraints; the state
-rules and error codes here are what those tests will keep asserting.
+这里的内存实现只用于小型协议和状态测试。数据库实现位于
+`services/approval_service.py`，使用行锁和唯一约束保持相同语义。
 """
 
 from __future__ import annotations
@@ -63,17 +62,17 @@ class GrantIssuer:
         self._approvals: dict[str, ApprovalRecord] = {}
         self._grants: dict[str, Grant] = {}
 
-    # ----------------------------------------------------------- helpers
+    # ----------------------------------------------------------- 辅助函数
     @staticmethod
     def digest(intent: dict[str, Any]) -> str:
-        """Stable, order-independent digest of the approved intent."""
+        """生成与字段顺序无关的稳定审批意图摘要。"""
         payload = json.dumps(intent, sort_keys=True, separators=(",", ":"))
         return hashlib.sha256(payload.encode()).hexdigest()
 
     def record_approval(self, approval_id: str, *, status: str, intent_digest: str) -> None:
         self._approvals[approval_id] = ApprovalRecord(approval_id, status, intent_digest)
 
-    # ------------------------------------------------------------ commands
+    # ------------------------------------------------------------ 命令操作
     def issue(
         self,
         grant_id: str,

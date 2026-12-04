@@ -1,1 +1,1 @@
-"""Unit tests without external services."""
+"""不依赖外部服务的单元测试。"""

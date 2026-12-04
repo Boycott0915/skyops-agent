@@ -1,1 +1,1 @@
-"""Integration tests requiring real container dependencies."""
+"""需要真实容器依赖的集成测试。"""

@@ -1,1 +1,1 @@
-"""Official-style MCP v1 quickstart before introducing SkyOps hardening."""
+"""在进入 SkyOps 加固实现之前的官方风格 MCP v1 入门示例。"""

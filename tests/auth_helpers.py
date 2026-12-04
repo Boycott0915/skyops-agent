@@ -1,4 +1,4 @@
-"""Deterministic RS256 identities for local OIDC tests."""
+"""为本地 OIDC 测试生成确定性的 RS256 身份。"""
 
 import time
 

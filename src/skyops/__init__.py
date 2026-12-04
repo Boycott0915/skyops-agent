@@ -1,3 +1,3 @@
-"""SkyOps Agent backend package."""
+"""SkyOps Agent 后端包。"""
 
 __version__ = "0.1.0"

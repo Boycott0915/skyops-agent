@@ -1,1 +1,1 @@
-"""HTTP API composition layer."""
+"""HTTP API 组合层。"""

@@ -1,1 +1,1 @@
-"""Application services orchestrating domain + persistence."""
+"""编排领域规则与持久化的应用服务。"""

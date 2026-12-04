@@ -81,7 +81,7 @@ async def create_task(
         raise _raise(err) from err
     response = _to_response(record)
     if not created:
-        # FastAPI uses the decorator status; override via JSONResponse for replay.
+        # FastAPI 装饰器状态码固定为 201；幂等重放时改用 JSONResponse 返回 200。
         from fastapi.responses import JSONResponse
 
         return JSONResponse(status_code=200, content=response.model_dump())  # type: ignore[return-value]

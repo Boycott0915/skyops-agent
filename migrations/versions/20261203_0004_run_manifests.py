@@ -1,8 +1,8 @@
-"""create immutable run manifests
+"""创建不可变 Run Manifest 数据表。
 
-Revision ID: 20261203_0004
-Revises: 20261203_0003
-Create Date: 2026-12-03
+修订 ID：20261203_0004
+上一版本：20261203_0003
+创建日期：2026-12-03
 """
 
 from collections.abc import Sequence

@@ -1,1 +1,1 @@
-"""Runnable framework-learning examples, separate from the hardened application."""
+"""独立于正式加固应用的框架学习示例。"""

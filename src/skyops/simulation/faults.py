@@ -6,10 +6,10 @@ from typing import Literal
 
 @dataclass(frozen=True)
 class FaultProfile:
-    """Controllable failure injection for the simulator.
+    """可控的仿真故障注入。
 
-    All flags default to ``False`` so the simulator behaves normally unless a
-    test explicitly asks for a fault.
+    所有开关默认都是 ``False``，只有测试显式指定故障时，仿真器才会
+    偏离正常行为。
     """
 
     drop_next_command: bool = False

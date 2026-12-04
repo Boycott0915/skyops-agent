@@ -1,1 +1,1 @@
-"""OIDC and role-based access control."""
+"""OIDC 与基于角色的访问控制。"""

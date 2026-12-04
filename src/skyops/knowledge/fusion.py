@@ -25,7 +25,7 @@ class Reranker(Protocol):
 
 
 class LexicalReranker:
-    """Small transparent reranker baseline; not a cross-encoder."""
+    """小型透明的词项重排基线，不是 Cross-Encoder。"""
 
     def rerank(self, query: str, candidates: list[EvidenceCandidate]) -> list[EvidenceCandidate]:
         terms = set(query.lower().split())
@@ -40,7 +40,7 @@ class LexicalReranker:
 def rrf_merge(
     groups: list[list[EvidenceCandidate]], *, k: int = 60, limit: int = 10
 ) -> list[EvidenceCandidate]:
-    """Reciprocal Rank Fusion by rank, never by incomparable raw scores."""
+    """按名次执行 RRF，不直接混比不可比较的异构原始分数。"""
     merged: dict[str, EvidenceCandidate] = {}
     for group in groups:
         for rank, candidate in enumerate(group, start=1):

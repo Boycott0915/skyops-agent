@@ -41,7 +41,7 @@ def test_rrf_combines_by_rank_not_raw_scores() -> None:
     shared = next(item for item in merged if item.candidate_id == "shared")
     assert shared.score == pytest.approx(1 / 61 + 1 / 61)
     assert shared.score > next(item for item in merged if item.candidate_id == "graph-only").score
-    # The original vector score must not leak into the RRF score.
+    # 向量检索的原始分数不得泄漏到 RRF 的融合分数中。
     assert shared.score < 0.1
 
 

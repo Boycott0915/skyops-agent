@@ -104,7 +104,7 @@ async def test_execute_without_approval_is_rejected(client: AsyncClient) -> None
     response = await client.post(f"/api/tasks/{task_id}/execute", headers=inspector)
     assert response.status_code == 200
     assert response.json()["state"] == "WAITING_APPROVAL"
-    # A second execution without an approval must fail closed, not execute again.
+    # 没有批准时再次执行必须失败关闭，不能自动推进任务。
     denied = await client.post(
         f"/api/tasks/{task_id}/execute", headers=auth_headers("inspector", "inspector-1")
     )

@@ -1,13 +1,11 @@
-"""Task state machine.
+"""任务状态机。
 
-Technical properties that matter for later steps
-------------------------------------------------
-* The transition table is data, not scattered ``if`` statements.
-* Every transition is versioned; callers may pass ``expected_version`` for
-  optimistic concurrency control.
-* History is an immutable tuple of ``Transition`` records and can be replayed
-  to rebuild state (used by restore/recovery tests).
-* Terminal states never accept transitions.
+后续步骤需要关注的技术性质：
+
+* 迁移规则集中在数据表中，不散落在大量 ``if`` 分支里。
+* 每次迁移都有版本号，调用方可传入 ``expected_version`` 做乐观并发控制。
+* 历史由不可变的 ``Transition`` 记录组成，可重放并重建状态。
+* 终态默认不再接受新的迁移。
 """
 
 from __future__ import annotations
@@ -36,7 +34,7 @@ TERMINAL_STATES: frozenset[TaskState] = frozenset(
     {TaskState.SUCCEEDED, TaskState.FAILED, TaskState.CANCELLED}
 )
 
-# Source -> allowed targets. Mirrors docs/architecture/runtime.md.
+# 源状态 -> 允许的目标状态，对应 docs/architecture/runtime.md。
 TRANSITIONS: dict[TaskState, frozenset[TaskState]] = {
     TaskState.INTAKE: frozenset(
         {TaskState.CLARIFYING, TaskState.EVIDENCE_COLLECTING, TaskState.CANCELLING}
@@ -66,7 +64,7 @@ TRANSITIONS: dict[TaskState, frozenset[TaskState]] = {
     TaskState.CANCELLED: frozenset(),
 }
 
-# Sanity: every state must appear as a key so typos fail at import time.
+# 每个状态都必须出现在表中，导入时即可发现拼写错误。
 assert set(TRANSITIONS) == set(TaskState)
 
 
@@ -125,7 +123,7 @@ class TaskStateMachine:
         self._version = 0
         self._history: list[Transition] = []
 
-    # ---------------------------------------------------------------- queries
+    # ---------------------------------------------------------------- 查询
     @property
     def current(self) -> TaskState:
         return self._current
@@ -141,7 +139,7 @@ class TaskStateMachine:
     def can(self, target: TaskState) -> bool:
         return target in TRANSITIONS[self._current]
 
-    # ------------------------------------------------------------- commands
+    # ------------------------------------------------------------- 命令操作
     def transition(
         self,
         target: TaskState,
@@ -163,10 +161,10 @@ class TaskStateMachine:
         self._history.append(record)
         return record
 
-    # -------------------------------------------------------------- restore
+    # -------------------------------------------------------------- 状态恢复
     @classmethod
     def restore(cls, task_id: str, history: list[Transition]) -> TaskStateMachine:
-        """Rebuild a machine by replaying validated history."""
+        """通过重放已验证的历史记录重建状态机。"""
         machine = cls(task_id)
         for record in history:
             machine.transition(record.target, actor=record.actor, note=record.note)

@@ -63,7 +63,7 @@ class InMemoryGraphStore:
                     nxt, rel = edge.source_id, edge.kind
                 else:
                     continue
-                if nxt in nodes:  # avoid cycles
+                if nxt in nodes:  # 避免沿环路无限扩展路径。
                     continue
                 next_nodes, next_relations = (*nodes, nxt), (*relations, rel)
                 paths.append(GraphPath(next_nodes, next_relations))
@@ -75,7 +75,7 @@ class InMemoryGraphStore:
 
 
 class Neo4jGraphStore:
-    """Small async Neo4j adapter with stable IDs and bounded path depth."""
+    """小型异步 Neo4j 适配器，使用稳定 ID 并限制路径深度。"""
 
     def __init__(self, uri: str, user: str, password: str) -> None:
         from neo4j import AsyncGraphDatabase
